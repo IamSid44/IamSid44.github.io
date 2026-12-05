@@ -8,6 +8,7 @@ const icon = (body) =>
 
 export const icons = {
   external: icon('<path d="M5 11 11 5M6 5h5v5"/>'),
+  arrow: icon('<path d="M3 8h10M9 4l4 4-4 4"/>'),
   down: icon('<path d="M8 3v10M4 9l4 4 4-4"/>'),
   up: icon('<path d="M8 13V3M4 7l4-4 4 4"/>'),
   chevron: icon('<path d="m4 6 4 4 4-4"/>'),

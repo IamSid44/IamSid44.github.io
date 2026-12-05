@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated": "2026-11-16",
+    "generated": "2026-12-04",
     "note": "Single content source for the site. Edit here; the page renders from this file."
   },
   "person": {
@@ -217,6 +217,54 @@
         ]
       },
       "repo": "https://github.com/IamSid44/Cache-22",
+      "writeup": "blog/cache-22-part-1/",
+      "featured": true
+    },
+    {
+      "id": "dfl",
+      "title": "Distributed Federated Learning",
+      "one_liner": "Federated learning with a Raft-replicated coordinator and secure aggregation that survives failover, built from scratch and tested under a chaos engine.",
+      "domain": "Distributed Systems",
+      "kind": "Systems project",
+      "context": "3 Raft replicas, 1–5 SLURM nodes",
+      "stack": [
+        "Python",
+        "PyTorch",
+        "gRPC",
+        "Raft",
+        "SLURM"
+      ],
+      "bullets": [
+        "Built a federated-learning system from scratch around a Raft-replicated coordinator: the round lifecycle is a replicated state machine, every message is fenced by (term, round), and tensors live in a replicated blob store.",
+        "Added secure aggregation (Bonawitz and SecAgg+) that survives coordinator failover, differential privacy, and Byzantine-robust aggregation (median, Krum, FLTrust), plus federated LoRA fine-tuning of Qwen2.5-1.5B.",
+        "Wrote a chaos engine (leader kills, partitions, client crashes) and 10 post-run invariant checkers: with the leader killed in each of 8 protocol phases, 80 of 80 runs passed, and emulated runs match deployed ones bit for bit."
+      ],
+      "key_numbers": [
+        {
+          "value": "80/80",
+          "label": "leader-failover runs passing every invariant checker (leader killed in each of 8 phases)"
+        },
+        {
+          "value": "10,000",
+          "label": "random Raft fault schedules with no safety violation"
+        }
+      ],
+      "repo_readme_extension": {
+        "heading": "Also in the repo",
+        "note": "From the repo README, beyond what the CV says",
+        "summary": "The same plugins run in single-process emulation and as separate gRPC processes behind fault-injection proxies, and the two produce bit-identical models.",
+        "done": [
+          "Federated LoRA fine-tuning (Qwen2.5-1.5B, Dolly-15k)",
+          "Asynchronous FedBuff for stragglers",
+          "Exact unlearning by rollback",
+          "Update compression",
+          "Gossip learning with SWIM membership",
+          "Live dashboard with run replay",
+          "SLURM, LAN and Docker deployment",
+          "15 reproducible experiments (E0–E14) with raw runs on Hugging Face and W&B"
+        ]
+      },
+      "repo": "https://github.com/IamSid44/Distributed-Federated-Learning",
       "featured": true
     },
     {

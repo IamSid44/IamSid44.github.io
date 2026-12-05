@@ -1,0 +1,640 @@
+/* Blog: header and footer for the static post pages, article typography, code,
+   tables, callouts, details and figures. Loaded after tokens.css and base.css;
+   every colour comes from tokens.css, so the light theme follows automatically. */
+
+/* ============ page frame ============ */
+/* One column for header, article and footer. 45rem holds about 68 characters of the
+   article's 18px body text; it is set in rem so every row of the page lines up. */
+.blog-wrap {
+  width: 100%;
+  max-width: calc(45rem + 2 * clamp(16px, 4vw, 40px));
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 40px);
+}
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+body > main {
+  flex: 1;
+  padding-block: clamp(28px, 6vw, 64px) var(--section-y);
+}
+
+/* ============ header ============ */
+.blog-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--header-bg);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+  backdrop-filter: blur(12px) saturate(1.2);
+  border-bottom: 1px solid var(--line);
+}
+.blog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--header-h);
+}
+.blog-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-size: var(--t-sm);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.blog-brand > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.blog-brand:hover {
+  color: var(--fg);
+}
+.blog-mark {
+  flex: none;
+  color: var(--accent);
+}
+.blog-nav {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.blog-nav a {
+  position: relative;
+  padding: 6px 10px;
+  font-size: var(--t-sm);
+  color: var(--muted);
+  text-decoration: none;
+}
+.blog-nav a:last-child {
+  padding-right: 0;
+}
+.blog-nav a:hover,
+.blog-nav a[aria-current] {
+  color: var(--fg);
+}
+.blog-nav a[aria-current]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 1px;
+  background: var(--accent);
+}
+
+/* ============ footer ============ */
+.blog-footer {
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+  font-size: var(--t-xs);
+  color: var(--muted);
+}
+.blog-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-block: 22px 28px;
+}
+.blog-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.blog-footer a {
+  text-decoration: none;
+}
+
+/* ============ post head ============ */
+.post-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: clamp(24px, 4vw, 36px);
+  margin-bottom: clamp(28px, 5vw, 44px);
+  border-bottom: 1px solid var(--line);
+}
+.post-head > .label:first-child {
+  color: var(--accent);
+}
+.post-title {
+  font-size: clamp(1.875rem, 1.35rem + 2.4vw, 2.875rem);
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  overflow-wrap: break-word;
+}
+.post-dek {
+  color: var(--muted);
+  font-size: var(--t-md);
+  line-height: 1.55;
+}
+.draft-note {
+  align-self: flex-start;
+  padding: 3px 8px;
+  border: 1px dashed var(--callout-warn);
+  color: var(--callout-warn) !important;
+}
+
+/* series banner */
+.series {
+  margin-top: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.series > .label {
+  margin-bottom: 8px;
+  color: var(--accent);
+  text-transform: none;
+  letter-spacing: 0.02em;
+  font-size: var(--t-xs);
+}
+.series ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.series li > * {
+  display: flex;
+  gap: 10px;
+  padding: 3px 0;
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  text-decoration: none;
+  color: var(--muted);
+}
+.series li > a:hover {
+  color: var(--accent);
+}
+.series li > [aria-current] {
+  color: var(--fg);
+  font-weight: 500;
+}
+.series-num {
+  flex: none;
+  color: var(--faint);
+  font-size: var(--t-xs);
+  line-height: inherit;
+  padding-top: 0.1em;
+}
+[aria-current] > .series-num {
+  color: var(--accent);
+}
+
+/* ============ article body ============ */
+.post-body {
+  font-size: var(--t-md);
+  line-height: 1.72;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+.post-body > * + * {
+  margin-top: 1.25em;
+}
+.post-body strong,
+.post-body b {
+  color: var(--fg);
+  font-weight: 600;
+}
+.post-body a {
+  color: var(--fg);
+  text-decoration-line: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1px;
+}
+.post-body a:hover {
+  color: var(--accent);
+}
+
+/* headings: the site's section-heading style, tight and semibold */
+.post-body h2,
+.post-body h3,
+.post-body h4 {
+  position: relative;
+  color: var(--fg);
+  letter-spacing: -0.02em;
+  scroll-margin-top: calc(var(--header-h) + 20px);
+}
+.post-body h2 {
+  margin-top: 2.2em;
+  padding-top: 0.9em;
+  border-top: 1px solid var(--line);
+  font-size: var(--t-xl);
+  letter-spacing: -0.025em;
+}
+/* the post header already ends with a rule: no second rule or gap above the first heading */
+.post-body > h2:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.post-body h3 {
+  margin-top: 1.9em;
+  font-size: var(--t-lg);
+}
+.post-body h4 {
+  margin-top: 1.6em;
+  font-size: var(--t-md);
+}
+.post-body h2 + *,
+.post-body h3 + *,
+.post-body h4 + * {
+  margin-top: 0.7em;
+}
+.heading-anchor {
+  margin-left: 0.35em;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  text-decoration: none !important;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.post-body :is(h2, h3, h4):hover .heading-anchor,
+.heading-anchor:focus-visible {
+  opacity: 1;
+}
+@media (hover: none) {
+  .heading-anchor {
+    opacity: 0.6;
+  }
+}
+
+/* lists (base.css strips list styles; articles want them back) */
+.post-body ul,
+.post-body ol {
+  padding-left: 1.4em;
+}
+.post-body ul {
+  list-style: none;
+}
+.post-body ul > li {
+  position: relative;
+}
+.post-body ul > li::before {
+  content: "";
+  position: absolute;
+  left: -1.1em;
+  top: 0.86em;
+  width: 7px;
+  height: 1px;
+  background: var(--accent);
+}
+.post-body ol {
+  list-style: decimal;
+}
+.post-body ol > li::marker {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+}
+.post-body li + li,
+.post-body li > ul,
+.post-body li > ol {
+  margin-top: 0.4em;
+}
+.post-body hr {
+  margin-block: 2.4em;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+/* ============ code ============ */
+.post-body code,
+.post-body kbd,
+.post-body samp {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}
+.post-body :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.post-body pre {
+  position: relative;
+  overflow-x: auto;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: var(--t-sm);
+  line-height: 1.6;
+  tab-size: 2;
+  -webkit-overflow-scrolling: touch;
+}
+.post-body pre[data-lang] {
+  padding-top: 34px;
+}
+.post-body pre[data-lang]::before {
+  content: attr(data-lang);
+  position: absolute;
+  top: 9px;
+  left: 18px;
+  font-family: var(--font-mono);
+  font-size: var(--t-2xs);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.post-body pre code {
+  font-size: inherit;
+  white-space: pre;
+}
+
+/* ============ tables ============ */
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  -webkit-overflow-scrolling: touch;
+}
+.table-wrap:focus-visible {
+  outline-offset: 2px;
+}
+.post-body table {
+  width: 100%;
+  min-width: 30rem; /* on a phone the table scrolls inside .table-wrap rather than crushing its columns */
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.post-body th,
+.post-body td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.post-body th {
+  background: var(--surface);
+  color: var(--fg);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.post-body tbody tr:last-child td {
+  border-bottom: 0;
+}
+.post-body td[style*="right"],
+.post-body th[style*="right"] {
+  font-family: var(--font-mono);
+}
+
+/* ============ blockquotes and callouts ============ */
+.post-body blockquote {
+  margin-inline: 0;
+  padding: 2px 0 2px 18px;
+  border-left: 2px solid var(--line-strong);
+  color: var(--fg);
+  font-style: italic;
+}
+.post-body blockquote > * + *,
+.callout > * + *,
+.post-body details > * + * {
+  margin-top: 0.8em;
+}
+
+.callout {
+  --tone: var(--accent);
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--tone);
+  border-radius: var(--radius);
+  background: var(--surface);
+  background-image: linear-gradient(color-mix(in srgb, var(--tone) 6%, transparent), color-mix(in srgb, var(--tone) 6%, transparent));
+  font-size: 0.9375em;
+  line-height: 1.65;
+}
+.callout > :first-child strong:first-child {
+  color: var(--tone);
+}
+.callout-credit {
+  --tone: var(--callout-credit);
+}
+.callout-tip {
+  --tone: var(--callout-tip);
+}
+.callout-warn {
+  --tone: var(--callout-warn);
+}
+.callout-watch {
+  --tone: var(--callout-watch);
+}
+
+/* ============ details ============ */
+.post-body details {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.post-body summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 16px;
+  color: var(--fg);
+  font-size: var(--t-base);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+.post-body summary::-webkit-details-marker {
+  display: none;
+}
+.post-body summary::before {
+  content: "+";
+  flex: none;
+  width: 1ch;
+  color: var(--accent);
+  font-family: var(--font-mono);
+  transition: transform var(--dur) var(--ease);
+}
+.post-body details[open] > summary::before {
+  transform: rotate(45deg);
+}
+.post-body summary:hover {
+  color: var(--accent);
+}
+.post-body details[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.post-body details > :not(summary) {
+  margin-inline: 16px;
+}
+.post-body details > :last-child:not(summary) {
+  margin-bottom: 14px;
+}
+
+/* ============ figures ============ */
+.post-body figure,
+.post-body p > img:only-child {
+  margin-inline: 0;
+}
+.figure,
+.post-body figure {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: clamp(10px, 2.5vw, 16px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.post-body img {
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+/* figure images link to the full-size file, which helps on a phone */
+.figure-link {
+  display: block;
+  cursor: zoom-in;
+}
+/* an image left inline in a paragraph still gets the card treatment */
+.post-body p > img {
+  padding: clamp(10px, 2.5vw, 16px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.post-body figcaption,
+.post-body p > img + em {
+  color: var(--faint);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  text-align: center;
+}
+.post-body p > img + em {
+  display: block;
+  margin-top: 8px;
+  font-style: normal;
+}
+
+/* ============ series pager and post footer ============ */
+.pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: clamp(40px, 6vw, 56px);
+}
+.pager a {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-decoration: none;
+  line-height: 1.4;
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.pager a:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+.pager-next {
+  grid-column: 2;
+  text-align: right;
+}
+.post-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: clamp(32px, 5vw, 48px);
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--t-sm);
+}
+.post-foot a {
+  text-decoration-color: var(--accent);
+}
+@media (max-width: 560px) {
+  .pager {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pager-next {
+    grid-column: 1;
+  }
+}
+
+/* ============ blog index ============ */
+.index-series + .index-series {
+  margin-top: clamp(40px, 6vw, 56px);
+}
+.index-series h2 {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+  font-size: var(--t-xl);
+  letter-spacing: -0.025em;
+}
+.index-list {
+  border-bottom: 1px solid var(--line);
+}
+.index-post {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.index-post > a {
+  display: flex;
+  gap: 12px;
+  font-size: var(--t-md);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.index-post .series-num {
+  width: 1.25rem;
+  padding-top: 0.25em;
+}
+.index-dek {
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: 1.55;
+}
+.index-series .index-post > :not(a) {
+  padding-left: calc(1.25rem + 12px); /* under the title, past the part number */
+}
+.index-series ul .index-post > :not(a) {
+  padding-left: 0;
+}
+.index-empty {
+  color: var(--muted);
+}
+
+/* the header name is the first thing to give way on a narrow phone */
+@media (max-width: 380px) {
+  .blog-nav a {
+    padding-inline: 8px;
+  }
+}
+
+@media print {
+  .blog-header,
+  .blog-footer,
+  .pager,
+  .heading-anchor {
+    display: none;
+  }
+}

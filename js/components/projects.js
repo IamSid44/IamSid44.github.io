@@ -24,7 +24,7 @@ function projectRow(project, index) {
               ${extra
                 ? html`
                     <div class="project-extra">
-                      <p class="label">Since the course project</p>
+                      <p class="label">${extra.heading || "Since the course project"}</p>
                       <p>${extra.summary}</p>
                       <ul class="bullets">${extra.done.map((d) => html`<li>${d}</li>`)}</ul>
                       ${extra.next?.length ? html`<p class="project-next"><span class="label">Next</span> ${extra.next.join(", ")}</p>` : ""}
@@ -40,7 +40,10 @@ function projectRow(project, index) {
                     </dl>
                   `
                 : ""}
-              <a class="btn btn-sm" href="${project.repo}" target="_blank" rel="noopener">Repository ${icons.external}</a>
+              <div class="project-links">
+                <a class="btn btn-sm" href="${project.repo}" target="_blank" rel="noopener">Repository ${icons.external}</a>
+                ${project.writeup ? html`<a class="btn btn-sm" href="${project.writeup}">Write-up ${icons.arrow}</a>` : ""}
+              </div>
             </div>
           </div>
         </div>

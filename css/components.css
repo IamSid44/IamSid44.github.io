@@ -643,6 +643,11 @@
   gap: 16px;
   min-width: 0;
 }
+.project-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .project-empty {
   padding-block: 28px;
   color: var(--muted);

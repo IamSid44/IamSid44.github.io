@@ -2,10 +2,13 @@
 import { html, mount } from "../lib/dom.js";
 import { icons } from "../lib/icons.js";
 
+// [id, label] links to a section of this page and joins the scroll spy;
+// [id, label, href] links to another page.
 const LINKS = [
   ["about", "About"],
   ["research", "Research"],
   ["projects", "Projects"],
+  ["writing", "Writing", "blog/"],
   ["experience", "Experience"],
   ["contact", "Contact"],
 ];
@@ -32,7 +35,9 @@ export function renderNav(el, data) {
           <span class="nav-initials" aria-hidden="true">${person.initials}</span>
         </a>
         <nav class="nav-links" id="nav-links" aria-label="Sections">
-          ${LINKS.map(([id, label]) => html`<a href="#${id}" data-nav="${id}">${label}</a>`)}
+          ${LINKS.map(([id, label, href]) =>
+            href ? html`<a href="${href}">${label}</a>` : html`<a href="#${id}" data-nav="${id}">${label}</a>`
+          )}
         </nav>
         <div class="nav-tools">
           <a class="btn btn-sm" href="${person.links.cv_pdf}" target="_blank" rel="noopener">CV ${icons.download}</a>

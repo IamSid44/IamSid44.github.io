@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teaching sand to keep its promises · Siddarth Gottumukkula</title>
+  <meta name="description" content="How a quirky course project became a RISC-V core with a golden-model referee, a five-stage pipeline and precise exceptions.">
+  <meta name="author" content="Siddarth Gottumukkula">
+  <link rel="canonical" href="https://iamsid44.github.io/blog/cache-22-part-1/">
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Siddarth Gottumukkula">
+  <meta property="og:title" content="Teaching sand to keep its promises">
+  <meta property="og:description" content="How a quirky course project became a RISC-V core with a golden-model referee, a five-stage pipeline and precise exceptions.">
+  <meta property="og:url" content="https://iamsid44.github.io/blog/cache-22-part-1/">
+  <meta property="og:image" content="https://iamsid44.github.io/blog/cache-22-part-1/img/system.png">
+  <meta property="og:image:alt" content="Teaching sand to keep its promises">
+  <meta property="article:published_time" content="2026-11-17">
+  <meta property="article:author" content="Siddarth Gottumukkula">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Teaching sand to keep its promises">
+  <meta name="twitter:description" content="How a quirky course project became a RISC-V core with a golden-model referee, a five-stage pipeline and precise exceptions.">
+  <meta name="twitter:image" content="https://iamsid44.github.io/blog/cache-22-part-1/img/system.png">
+  <meta property="og:image:width" content="1960">
+  <meta property="og:image:height" content="962">
+
+  <meta name="theme-color" content="#131416">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23131416'/%3E%3Cg fill='%23C2A56B'%3E%3Crect x='6' y='18' width='3' height='8'/%3E%3Crect x='11' y='12' width='3' height='14'/%3E%3Crect x='16' y='6' width='3' height='20'/%3E%3Crect x='21' y='15' width='3' height='11'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- Dark is the default. A theme chosen on the home page (stored by its toggle) is honoured here too. -->
+  <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+
+  <link rel="preload" href="../../assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/base.css">
+  <link rel="stylesheet" href="../../css/blog.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="blog-header">
+    <div class="blog-wrap blog-bar">
+      <a class="blog-brand" href="../../">
+        <span class="blog-mark"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="1" y="8" width="2.5" height="6"/><rect x="5" y="4" width="2.5" height="10"/><rect x="9" y="1" width="2.5" height="13"/><rect x="13" y="6" width="2.5" height="8"/></svg></span>
+        <span>Siddarth Gottumukkula</span>
+      </a>
+      <nav class="blog-nav" aria-label="Site">
+        <a href="../" aria-current="true">Writing</a>
+        <a href="../../#projects">Projects</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="blog-wrap">
+    <article class="post">
+      <header class="post-head">
+        <p class="label post-meta"><time datetime="2026-11-17">17 November 2026</time> · 20 min read</p>
+        <h1 class="post-title">Teaching sand to keep its promises</h1>
+        <p class="post-dek">How a quirky course project became a RISC-V core with a golden-model referee, a five-stage pipeline and precise exceptions.</p>
+      <nav class="series" aria-label="Series: Cache-22: building a processor, one headache at a time">
+        <p class="label">Part 1 of 3 · Cache-22: building a processor, one headache at a time</p>
+        <ol>
+          <li><span aria-current="page"><span class="series-num mono">01</span> <span>Teaching sand to keep its promises</span></span></li><li><a href="../cache-22-part-2/"><span class="series-num mono">02</span> <span>The need for speed</span></a></li><li><a href="../cache-22-part-3/"><span class="series-num mono">03</span> <span>Catch-22: when the obvious fix backfires</span></a></li>
+        </ol>
+      </nav>
+      </header>
+
+      <div class="post-body">
+<h2 id="welcome-aboard">Welcome aboard<a class="heading-anchor" href="#welcome-aboard" title="Link to this section">#</a></h2>
+<p>Somewhere inside your phone, a lump of very carefully arranged sand is doing an absurd number of tiny chores every second. It adds numbers, reads memory, decides where to go next, and makes a quiet promise: <em>whatever clever tricks I pull inside, the answer will be exactly what your program asked for.</em></p>
+<p>This series is about building one of those lumps of sand from scratch (in simulation) and teaching it to keep that promise while it gets faster and faster. The processor is called <strong>Cache-22</strong>. It starts as a small student core that knows eight instructions, and by the end of Part 3 it is an out-of-order core running two instructions per cycle behind two levels of cache.</p>
+<p>So let's embark on a fascinating journey and uncover what this beast of a processor does: the same tricks that let the chips around you run pretty much everything today. We'll go one phase at a time, in the order it was built.</p>
+<div class="callout callout-credit">
+<p><strong>Standing on the shoulders of giants.</strong> Almost every idea in this series comes from Prof. Onur Mutlu's <em>Digital Design and Computer Architecture</em> (DDCA) lectures at ETH Zürich, Spring 2025. I watched each lecture before starting its phase, and the design follows them closely. The <a href="https://safari.ethz.ch/ddca/spring2025/doku.php?id=start">course page</a>, the <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">lecture playlist</a> and <a href="https://www.youtube.com/@OnurMutluLectures">the channel</a> are free, and they are the real course. Two textbooks filled the gaps: Patterson and Hennessy's <em>Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition</em>, and Harris and Harris's <em>Digital Design and Computer Architecture, RISC-V Edition</em>.</p>
+</div>
+<figure class="figure">
+<a class="figure-link" href="img/system.svg"><img alt="The whole machine: a core connected to a branch predictor, instruction and data caches, an optional second-level cache and memory, with a commit trace and cache logs written for the checks" src="img/system.svg" width="980" height="481" loading="lazy" decoding="async"></a>
+<figcaption>Where we're headed. Part 1 builds the core in the middle and the checks around it.</figcaption>
+</figure>
+<p>One note on honesty. Cache-22 is written in SystemVerilog and runs in a simulator (Icarus Verilog). It was never turned into a real chip, so nothing here says how fast its clock could tick or how big it would be. Every result is a count of <strong>clock cycles</strong>, and a count only counts if the run also produced exactly the right answer.</p>
+<h2 id="a-love-letter-to-the-ddca-lectures">A love letter to the DDCA lectures<a class="heading-anchor" href="#a-love-letter-to-the-ddca-lectures" title="Link to this section">#</a></h2>
+<p>It cannot be stressed enough: <strong>this project exists because of Prof. Onur Mutlu's lectures.</strong> I think of them as godly resources, and I don't say that lightly. Why they're so good for a beginner:</p>
+<ul>
+<li><strong>They explain <em>why</em> as carefully as <em>how</em>.</strong> You don't just learn that a pipeline forwards results; you learn what breaks without forwarding and what the alternatives would cost.</li>
+<li><strong>They give you definitions you can build from.</strong> The definition of a precise exception in Phase 2 comes straight from lecture 13, and so does the reorder buffer of Part 2's out-of-order core. The 2-bit branch counter comes from lecture 15b, the accuracy, coverage and timeliness of prefetching from 23c, and the cache policies of Part 3 from 22 and 23a.</li>
+<li><strong>They're free.</strong> Slides, readings and exercises on the course page, every video on YouTube. An extraordinary gift.</li>
+</ul>
+<p>The links:</p>
+<ul>
+<li>📚 Course page: <a href="https://safari.ethz.ch/ddca/spring2025/doku.php?id=start">https://safari.ethz.ch/ddca/spring2025/doku.php?id=start</a></li>
+<li>📺 Spring 2025 playlist: <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3</a></li>
+<li>🎓 All of Prof. Mutlu's lectures: <a href="https://www.youtube.com/@OnurMutluLectures">https://www.youtube.com/@OnurMutluLectures</a></li>
+</ul>
+<p>Want to follow along? Here's the map I used: the lectures (Spring 2025 numbering) watched before each phase, and where that phase shows up in this series.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Phase</th>
+<th>What gets built</th>
+<th>DDCA lectures</th>
+<th>In this series</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td>The referee: assembler, golden model, tests</td>
+<td>5b, 6</td>
+<td>Part 1</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td>A five-stage pipeline for all of RV64I</td>
+<td>10, 11, 12</td>
+<td>Part 1</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Precise exceptions</td>
+<td>13</td>
+<td>Part 1</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Slow memory, then caches</td>
+<td>20b, 21, 22, 23a</td>
+<td><a href="../cache-22-part-2/">Part 2</a></td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Branch prediction</td>
+<td>15b</td>
+<td><a href="../cache-22-part-2/">Part 2</a></td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Prefetching</td>
+<td>23c, 25a</td>
+<td><a href="../cache-22-part-2/">Part 2</a></td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Out-of-order execution</td>
+<td>13, 14, 15c</td>
+<td><a href="../cache-22-part-2/">Part 2</a></td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>Two instructions per cycle</td>
+<td>15a</td>
+<td><a href="../cache-22-part-2/">Part 2</a></td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>Cache policies as parameters</td>
+<td>22, 23a</td>
+<td><a href="../cache-22-part-3/">Part 3</a></td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td>A second cache level</td>
+<td>21, 23a, 23b</td>
+<td><a href="../cache-22-part-3/">Part 3</a></td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td>Sweeping every cache parameter</td>
+<td>22, 23a</td>
+<td><a href="../cache-22-part-3/">Part 3</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Yes, lecture 13 appears twice: Phase 2 uses it for precise exceptions, Phase 6 comes back for its reorder buffer.</p>
+<p>The two textbooks are wonderful companions: David A. Patterson and John L. Hennessy, <em>Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition</em> (its chapter 4, the processor, is basically this post), and Sarah L. Harris and David Harris, <em>Digital Design and Computer Architecture, RISC-V Edition</em> (chapter 7 walks from a single-cycle core to a pipelined one).</p>
+<p>If this series helps you, the lectures deserve most of the credit. These posts are only the lab notes.</p>
+<h2 id="a-few-terms">A few terms<a class="heading-anchor" href="#a-few-terms" title="Link to this section">#</a></h2>
+<ul>
+<li>An <strong>instruction</strong> is one step of a program as the processor runs it: add two numbers, read memory, jump somewhere if two values are equal.</li>
+<li>A <strong>bit</strong> is a single 0 or 1; a <strong>byte</strong> is 8 bits. A <strong>64-bit</strong> processor works on numbers 64 bits wide.</li>
+<li><strong>Registers</strong> are the processor's tiny, super-fast storage: 32 of them here, each holding a 64-bit number. Think sticky notes on your desk. <strong>Memory</strong> is the filing cabinet across the room, read with <strong>loads</strong> and written with <strong>stores</strong>.</li>
+<li>The <strong>program counter (pc)</strong> is the address of the instruction being run: your finger on the current line of the recipe.</li>
+<li>The processor marches to a <strong>clock</strong>. Each tick is a <strong>cycle</strong>, and state only changes at a tick.</li>
+<li><strong>IPC (instructions per cycle)</strong> is how many instructions finish per cycle on average. Same program, higher IPC, fewer cycles.</li>
+<li><strong>RISC-V</strong> is an openly specified instruction set, a public contract for what every instruction means. Cache-22 implements <strong>RV64I</strong>, its 64-bit base: arithmetic, logic, shifts, loads, stores, branches and jumps.</li>
+<li><strong>RTL</strong> is the hardware description itself, the SystemVerilog that describes the circuit. A <strong>testbench</strong> is the simulation harness wrapped around it: it loads a program, runs the clock and records what happens.</li>
+<li>A <strong>kernel</strong> is one of 21 small benchmark programs in the repo, each written so that one component visibly changes its cycle count.</li>
+</ul>
+<h2 id="where-it-all-started-a-course-project-with-personality">Where it all started: a course project with <em>personality</em><a class="heading-anchor" href="#where-it-all-started-a-course-project-with-personality" title="Link to this section">#</a></h2>
+<p>Cache-22 began as a <a href="https://github.com/IamSid44/RISC-V-Processor">course project</a>: two little processors in Verilog. One was <strong>single-cycle</strong> (one whole instruction per long clock tick); the other had five stages. Both knew exactly eight instructions: <code>add</code>, <code>sub</code>, <code>and</code>, <code>or</code>, <code>addi</code>, <code>ld</code>, <code>sd</code> and <code>beq</code>. They were tested the classic way: run a program, print the registers, squint, nod.</p>
+<p>Before changing anything, the first job was a small Python model of the two cores, and all their test programs ran on both. 31 out of 31 agreed. Great news! Except that writing a model forces you to pin down <em>exactly</em> what the hardware does, and that turned up nine places where it wasn't standard RISC-V. Highlights from the blooper reel:</p>
+<ul>
+<li><strong>Branches went twice as far as they should.</strong> The offset was shifted once when it was built and <em>again</em> before the add, so a branch went to <code>pc + 2 x offset</code>. The test programs had quietly halved their offsets to compensate. Two wrongs, one passing test.</li>
+<li><strong>Instructions were stored backwards</strong>: most-significant byte first (big-endian). RISC-V is little-endian.</li>
+<li><strong>Every "immediate" instruction (one with a constant built into it) was secretly <code>addi</code>.</strong> The bits that tell a shift from an add were ignored, so in one test <code>slli x3, x3, 4</code> (shift left by 4) cheerfully <em>added</em> 4. Every load was 64-bit and every branch was <code>beq</code>, too.</li>
+<li><strong>Memory had no bytes.</strong> It was 1024 separate 64-bit words, so address 1 and address 2 didn't overlap at all.</li>
+<li><strong>Unknown instructions just... vanished</strong>, silently becoming no-ops.</li>
+</ul>
+<p>Nobody was careless. The tests and the design were written with the <em>same</em> assumptions, and nothing independent ever looked at the result. Mark your homework with your own answer key and you'll get full marks every time.</p>
+<p>So the first phase didn't add a single processor feature.</p>
+<h2 id="phase-0-build-the-referee-before-the-player">Phase 0: build the referee before the player<a class="heading-anchor" href="#phase-0-build-the-referee-before-the-player" title="Link to this section">#</a></h2>
+<h3 id="the-problem">The problem<a class="heading-anchor" href="#the-problem" title="Link to this section">#</a></h3>
+<p>"Print the registers and read them" works for ten lines. It doesn't work for a processor full of clever shortcuts (the caches and guessing tricks of Part 2) running thousands of programs, and it only catches the mistakes you already expect.</p>
+<h3 id="the-idea-a-golden-model-and-a-commit-trace">The idea: a golden model and a commit trace<a class="heading-anchor" href="#the-idea-a-golden-model-and-a-commit-trace" title="Link to this section">#</a></h3>
+<p>Write a second, much simpler implementation of the instruction set, and demand that the two agree on <em>everything</em>.</p>
+<p>That reference is the <strong>golden model</strong> (<a href="https://github.com/IamSid44/Cache-22/blob/main/tools/rvsim.py"><code>tools/rvsim.py</code></a>): a deliberately boring Python program that runs one instruction at a time, with no pipeline, no caches and no cleverness, so it's easy to trust. For every instruction it finishes, it writes one line to a <strong>commit trace</strong>: this pc, this instruction, this register got this value, this memory got this value. The hardware testbench writes the same file from the processor. A run passes only if the two traces are <strong>identical, line for line</strong>. (From Phase 8 on, memory must also hold exactly the same bytes at the end.)</p>
+<p>Real lines from <code>fib.S</code>, a test that fills a table with Fibonacci numbers:</p>
+<pre data-lang="text"><code class="language-text">C 0000000000000004 0a840413 x8=00000000000000a8
+C 0000000000000020 005eb023 m[00000000000000a8,8]=0000000000000000
+C 0000000000000034 ffc3c2e3
+C 0000000000000018 00339e93 x29=0000000000000008
+</code></pre>
+<p><code>C</code> means the instruction completed; then come the pc and the instruction. Line one puts the table's address into register <code>x8</code>. Line two stores 8 bytes of zero there: fib(0). Line three is a branch, which writes nothing, so the line ends early. You can only tell it was taken because the next pc jumps back to <code>0x18</code>, the top of the loop.</p>
+<div class="callout callout-tip">
+<p>🧠 <strong>Intuition: a cooking contest judged against the recipe.</strong> The judge doesn't care how many cooks you had or in what order they chopped the onions, only that every step happened, in order, and the plate is identical. Every speed trick in Parts 2 and 3 (caches, branch prediction, out-of-order execution) is just "how many cooks". The commit trace is the recipe.</p>
+</div>
+<p>This is the most important decision in the project. However wild the processor gets inside, it's held to the same file. A new feature never needs a new definition of "correct", only tests that stress it.</p>
+<figure class="figure">
+<a class="figure-link" href="img/verification.svg"><img alt="How every run is checked: a program runs on the golden model and the RTL; commit traces and final memory must be identical, plus a cache model, checks inside the RTL, and a mutation check that plants bugs" src="img/verification.svg" width="980" height="481" loading="lazy" decoding="async"></a>
+<figcaption>How every run is checked by the end of the project. Part 1 builds the golden model and the trace check; the memory-image check, the cache model and the checks inside the RTL arrive in Part 3, which is also where the mutation check gets its big moment.</figcaption>
+</figure>
+<h3 id="the-tricky-bit-the-right-kind-of-random">The tricky bit: the right kind of random<a class="heading-anchor" href="#the-tricky-bit-the-right-kind-of-random" title="Link to this section">#</a></h3>
+<p>Hand-written tests only find the bugs someone thought of, so a <strong>random program generator</strong> (<a href="https://github.com/IamSid44/Cache-22/blob/main/tools/rvgen.py"><code>tools/rvgen.py</code></a>) turns a <strong>seed</strong> (just a starting number) into a program of about 300 instructions (about 1,300 executed). But truly random instructions rarely bump into each other, and bumping into each other is exactly what a pipeline gets wrong. So the generator plays dirty: it uses only <strong>eight</strong> working registers so neighbours depend on each other, puts loads right before their users, and hides stores and register writes behind taken branches, where they must be thrown away. Same seed, same program, so any failure can be replayed forever.</p>
+<h3 id="who-referees-the-referee">Who referees the referee?<a class="heading-anchor" href="#who-referees-the-referee" title="Link to this section">#</a></h3>
+<p>During Phase 2, four random programs appeared to hang the processor. The processor was fine. The <em>golden model</em> was reporting the wrong instruction count for programs that wrote one particular counter register (<code>minstret</code>), which handed the harness a nonsensical time limit. Fixed, with a unit test. The referee is code too, and code has bugs.</p>
+<h3 id="testing-the-tests-a-teaser">Testing the tests: a teaser<a class="heading-anchor" href="#testing-the-tests-a-teaser" title="Link to this section">#</a></h3>
+<p>A test suite that always passes proves nothing unless it <em>can</em> fail. So, starting in Phase 1, the <strong>mutation check</strong> (<a href="https://github.com/IamSid44/Cache-22/blob/main/tools/mutation.py"><code>tools/mutation.py</code></a>) plants one small, realistic bug in the processor (a forwarding path removed, a condition flipped), runs the tests, checks that something fails, and restores the code. Then the next bug. Any bug that slips through is a hole in the tests, filled before moving on. The list ended at 198 planted bugs, all caught, and how you catch the 52 that change no program's result at all is a story for <a href="../cache-22-part-3/">Part 3</a>.</p>
+<figure class="figure">
+<a class="figure-link" href="img/growth.svg"><img alt="How the project grew: lines of RTL, lines of checking code, planted bugs and test programs at the end of each phase" src="img/growth.svg" width="904" height="513" loading="lazy" decoding="async"></a>
+<figcaption>How the project grew. By the end, the code that checks the design is more than twice the size of the design itself. Not an accident.</figcaption>
+</figure>
+<div class="callout callout-watch">
+<p>📺 <strong>Watch:</strong> DDCA lectures <strong>5b</strong> and <strong>6</strong>, mapped to Phase 0. To read: Harris and Harris on hardware description languages and testbenches, and Patterson and Hennessy chapter 2 on how RISC-V instructions are encoded.</p>
+</div>
+<h2 id="phase-1-the-assembly-line">Phase 1: the assembly line<a class="heading-anchor" href="#phase-1-the-assembly-line" title="Link to this section">#</a></h2>
+<h3 id="the-problem_1">The problem<a class="heading-anchor" href="#the-problem_1" title="Link to this section">#</a></h3>
+<p>A single-cycle core does <em>everything</em> for one instruction between two clock ticks: fetch, decode, compute, touch memory, write the result. The clock must be slow enough for the slowest instruction, so every instruction pays for the slowest one, and most of the hardware sits idle most of the time.</p>
+<h3 id="the-idea-pipelining">The idea: pipelining<a class="heading-anchor" href="#the-idea-pipelining" title="Link to this section">#</a></h3>
+<p>Picture a car factory. One worker building a whole car is slow. Put five stations on an assembly line, each doing one step and passing the car on at every tick, and five cars are in progress at once. In the best case, a finished car rolls off every tick.</p>
+<p>A <strong>pipeline</strong> does this with instructions. The work is split into five <strong>stages</strong>, with <strong>pipeline registers</strong> between them holding each instruction's state:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>IF</strong>, fetch</td>
+<td>Read the instruction at the pc</td>
+</tr>
+<tr>
+<td><strong>ID</strong>, decode</td>
+<td>Work out what it is; read its source registers</td>
+</tr>
+<tr>
+<td><strong>EX</strong>, execute</td>
+<td>Compute in the <strong>ALU</strong> (arithmetic-logic unit): a sum, an address, or whether a branch is taken</td>
+</tr>
+<tr>
+<td><strong>MEM</strong>, memory</td>
+<td>Loads and stores read or write memory</td>
+</tr>
+<tr>
+<td><strong>WB</strong>, write back</td>
+<td>Write the result into the destination register</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Now the clock only waits for the slowest <em>stage</em>. Phase 1 builds this as a brand-new core for all of RV64I and fixes the course project's quirks on the way: offsets added once, little-endian bytes, byte-addressed memory, every instruction fully decoded.</p>
+<figure class="figure">
+<a class="figure-link" href="img/core_inorder.svg"><img alt="The in-order core: five stages with forwarding back to EX, a redirect from EX that squashes two instructions, and a trap in MEM that squashes three" src="img/core_inorder.svg" width="940" height="445" loading="lazy" decoding="async"></a>
+<figcaption>The in-order core. Ignore the branch predictor and caches for now; they arrive in Part 2.</figcaption>
+</figure>
+<p>We can't measure the faster clock (no real chip, remember). What we <em>can</em> measure is the other side of the bargain: cycles lost when instructions get in each other's way.</p>
+<h3 id="the-tricky-bit-hazards">The tricky bit: hazards<a class="heading-anchor" href="#the-tricky-bit-hazards" title="Link to this section">#</a></h3>
+<p>When stations depend on each other, the line has trouble. These troubles are <strong>hazards</strong>.</p>
+<p><strong>"I need a result that isn't in the register yet."</strong> In <code>add x1, x2, x3</code> then <code>sub x4, x1, x5</code>, the <code>sub</code> reads <code>x1</code> in ID long before the <code>add</code> writes it in WB. The fix is <strong>forwarding</strong>: the result already exists <em>inside</em> the pipeline, so route it straight back to EX. The worker downstream hands the part back up the line instead of sending it via the warehouse. Cost: zero cycles.</p>
+<details>
+<summary>Deep dive: the three ways an operand reaches EX</summary>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Producer is...</th>
+<th>It's in</th>
+<th>Value comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 instruction ahead</td>
+<td>MEM</td>
+<td>the ALU result in the EX/MEM register</td>
+</tr>
+<tr>
+<td>2 instructions ahead</td>
+<td>WB</td>
+<td>the write-back value in the MEM/WB register</td>
+</tr>
+<tr>
+<td>3 instructions ahead</td>
+<td>being written by WB</td>
+<td>the register file passes the write straight to its read port</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>If MEM and WB both hold a value for the same register, <strong>MEM wins</strong>: it holds the <em>younger</em> instruction (the one fetched later), whose value is the one the program means. <code>li t1, 1; li t1, 2; add t2, t1, t1</code> must give 4. "Forwarding priority reversed" is one of the planted bugs, and it gets caught.</p>
+</details>
+<p><strong>"The result doesn't exist yet at all."</strong> A load gets its value only at the <em>end</em> of MEM. If the very next instruction needs it, forwarding can't help: the bread isn't out of the oven yet. The user waits one cycle in ID. This is the <strong>load-use stall</strong>, and an in-order pipeline can't avoid it.</p>
+<p>Here it is in the real simulation. Each row is a clock edge showing which pc is in each stage; <code>-</code> is an empty slot, a <strong>bubble</strong>. The load <code>ld t1, 0(s0)</code> is at <code>0x9c</code> and its user <code>addi t2, t1, 1</code> at <code>0xa0</code>:</p>
+<pre data-lang="text"><code class="language-text">edge |    IF    ID    EX   MEM    WB | stall redirect flush
+  41 |    a0    9c    98    94    90 |   0      0      0
+  42 |    a4    a0    9c    98    94 |   1      0      0
+  43 |    a4    a0     -    9c    98 |   0      0      0
+  44 |    a8    a4    a0     -    9c |   0      0      0
+  45 |    ac    a8    a4    a0     - |   0      0      0
+</code></pre>
+<p>At edge 42 the load is in EX and its user in ID, so <code>stall</code> fires. At 43 the user is <em>still</em> in ID and a bubble sits in EX. At 44 the load is in WB and the <code>addi</code> grabs its value by forwarding. The bubble drifts down and pops out at 45.</p>
+<p><strong>"Wait, we weren't supposed to go that way."</strong> Whether a branch is taken is known only in EX. By then fetch has already pulled in the next two instructions. If the branch is taken, both are on the wrong path and get thrown away (<strong>flushed</strong>). Cost: two cycles, on every taken branch and every jump.</p>
+<h3 id="how-we-knew-it-worked">How we knew it worked<a class="heading-anchor" href="#how-we-knew-it-worked" title="Link to this section">#</a></h3>
+<p>A directed test, <code>hazards.S</code>, has 18 checks, one per forwarding path, stall and flush. Then 1,000 random programs, 1.28 million instructions, all matching the golden trace. The mutation check started here with 14 planted bugs, all caught. Two early bugs (a load-use stall that ignored its second operand, and a reserved encoding not flagged as illegal) were at first caught <em>only</em> by random programs, so a directed check was added for each. The generator earning its keep on day one.</p>
+<h3 id="what-we-measured-one-formula-explains-every-cycle">What we measured: one formula explains every cycle<a class="heading-anchor" href="#what-we-measured-one-formula-explains-every-cycle" title="Link to this section">#</a></h3>
+<p>On a memory that answers instantly, every kernel's cycle count follows one formula:</p>
+<pre data-lang="text"><code class="language-text">cycles = instructions + 2 x (taken branches and jumps) + load-use stalls
+</code></pre>
+<p>plus a couple of cycles to fill the pipeline. One instruction finishes per cycle when nothing goes wrong; each taken branch or jump costs its two flushed slots; each load-use stall costs one bubble.</p>
+<p>Test it on <code>array_sum</code>, a kernel that walks an array adding it up: 46,116 instructions, 4,607 taken branches and jumps, 0 load-use stalls. Predicted: 46,116 + 2 x 4,607 + 0 = <strong>55,330</strong>. Simulated: <strong>55,332</strong>. The extra two are the pipeline filling at the start. Napkin maths and a cycle-accurate simulation, two cycles apart out of 55,332. That's the moment you start trusting a design.</p>
+<p>The kernels run at between 0.5 and 0.9 IPC, and the formula shows where time goes. <strong>Control flow is the big loss</strong>: <code>calls</code>, made of function calls and returns, loses 48% of its cycles to flushes. <strong>Load-use stalls are the smaller loss</strong>, at most 13% (<code>stride_walk</code>).</p>
+<p>What's left open: no way to handle an instruction that <em>can't</em> run (next!), a memory that answers instantly (no real one does), and two cycles lost on every taken branch.</p>
+<div class="callout callout-watch">
+<p>📺 <strong>Watch:</strong> DDCA lectures <strong>10, 11 and 12</strong>: lecture 10 alongside the instruction set, decoder and ALU, then 11 and 12 for the pipeline and its hazards. To read: Patterson and Hennessy chapter 4 and Harris and Harris chapter 7.</p>
+</div>
+<h2 id="phase-2-precise-exceptions">Phase 2: precise exceptions<a class="heading-anchor" href="#phase-2-precise-exceptions" title="Link to this section">#</a></h2>
+<h3 id="the-problem_2">The problem<a class="heading-anchor" href="#the-problem_2" title="Link to this section">#</a></h3>
+<p>Sometimes an instruction can't do what it says: the word isn't a valid instruction, a load points where there's no memory, a jump lands on an address that isn't a multiple of 4, or the program asks for help on purpose with <code>ecall</code>. The course project just carried on. A real processor must stop right there and hand control to a <strong>trap handler</strong>, code at a known address that can inspect the problem, fix or skip it, and return. That event is an <strong>exception</strong>; taking it is <strong>trapping</strong>.</p>
+<p>On a pipeline that's harder than it sounds: five instructions are in flight, each at a different step.</p>
+<h3 id="the-idea-a-ticket-and-a-toll-booth">The idea: a ticket and a toll booth<a class="heading-anchor" href="#the-idea-a-ticket-and-a-toll-booth" title="Link to this section">#</a></h3>
+<p>An exception is <strong>precise</strong> when the handler sees a clean cut: every instruction <em>before</em> the faulting one has finished, and neither it nor anything <em>after</em> it has changed anything (the definition from DDCA lecture 13). Without a clean cut, the handler can't know the program's state or resume it.</p>
+<p>Cache-22's rule fits in one sentence: <strong>an exception is never acted on where it's found.</strong> A stage that finds a problem writes it on a <strong>ticket</strong> that travels with the instruction, and disarms the instruction so it can't write a register, store, or branch. The trap is taken when the instruction reaches one fixed checkpoint, a <strong>toll booth</strong> on the line. Every car past the booth has paid and left; no car behind it has done anything that can't be undone.</p>
+<p>At the booth, the processor records three facts in <strong>control and status registers (CSRs)</strong>: <em>where</em> (<code>mepc</code>, the faulting pc), <em>why</em> (<code>mcause</code>, a cause number) and <em>a detail</em> (<code>mtval</code>, such as the bad address). Then it <strong>squashes</strong> (throws away) every younger instruction behind it and jumps to the handler, whose address is held in the CSR <code>mtvec</code>. The instruction <code>mret</code> jumps back.</p>
+<h3 id="the-tricky-bit-wheres-the-toll-booth">The tricky bit: where's the toll booth?<a class="heading-anchor" href="#the-tricky-bit-wheres-the-toll-booth" title="Link to this section">#</a></h3>
+<p>Spoiler: the obvious answer is wrong.</p>
+<p>The obvious answer is the last stage, WB, and that was the first plan. But <strong>stores write memory in MEM</strong>, one stage before the end. With the booth in WB, a store right behind the faulting instruction would be in MEM, <em>already writing memory</em>. No clean cut.</p>
+<p>So the booth goes in <strong>MEM</strong>, the first stage that changes anything besides registers. When an instruction reaches MEM, every older one is in WB or gone, and every younger one is in IF, ID or EX, where nothing has changed yet. CSR reads and writes and <code>mret</code> happen in MEM too, so they all stay in program order for free.</p>
+<p>The real thing, from the test <code>precise.S</code>: an illegal instruction at <code>0x30</code> with a store <code>sd t1, 0(s0)</code> at <code>0x34</code> right behind it.</p>
+<pre data-lang="text"><code class="language-text">edge |    IF    ID    EX   MEM    WB | stall redirect flush
+  14 |    34    30    2c    28    24 |   0      0      0
+  15 |    38    34    30    2c    28 |   0      0      0
+  16 |    3c    38    34    30    2c |   0      0      1
+  17 |   2d0     -     -     -    30 |   0      0      0
+</code></pre>
+<p>At edge 14 the illegal word is in ID and gets its ticket. At 16 it reaches MEM and <code>flush</code> fires, while the store is only in EX, having computed an address and nothing else. At 17 there are three bubbles and fetch is at <code>0x2d0</code>, the handler. The store never reaches MEM, so memory never sees it. In the commit trace, the illegal word gets a <code>T</code> line (trapped instead of completing), and after the handler returns there is <strong>no line for <code>0x34</code> at all</strong>.</p>
+<details>
+<summary>Deep dive: two faults in flight at once</summary>
+<p>Problems are found in different stages: an illegal instruction in ID, a bad load address in MEM. So a <em>younger</em> instruction's problem can be found <em>first</em>. Picture an older load that will fault in MEM, followed directly by an illegal word found faulty in ID a cycle earlier. Which traps first?</p>
+<p>The older one, always. The younger one's problem just sits on its ticket until MEM. The load reaches the booth first, traps, and the flush squashes the illegal word with everything else. After the handler returns, the illegal word is fetched again and traps on its own. <code>precise.S</code> checks exactly this. Tickets wait for the booth.</p>
+</details>
+<h3 id="how-we-knew-it-worked_1">How we knew it worked<a class="heading-anchor" href="#how-we-knew-it-worked_1" title="Link to this section">#</a></h3>
+<ul>
+<li><code>traps.S</code> checks that each exception reports the right address and cause: 20 traps.</li>
+<li><code>precise.S</code> has 18 checks of what must <strong>not</strong> happen: a store, a register write and a CSR write right behind a faulting instruction must leave no trace.</li>
+<li>A new <code>--traps</code> mode for the generator adds a handler and faulting instructions. Of 1,000 random programs, 500 used it: 1.74 million instructions and 47,035 traps, all matching the golden model.</li>
+<li>The mutation check grew to 30 planted bugs (a trap that doesn't squash the instruction behind it, a faulting store that still writes...). All 30 caught.</li>
+</ul>
+<div class="callout callout-warn">
+<p>🐛 <strong>Gotcha.</strong> A pipeline can get the final answer right and still be imprecise (say, a leaked store that writes the value already there). Hence checks of what must <em>not</em> happen, and a handler that folds <code>mcause</code>, <code>mtval</code> and <code>mepc</code> into a checksum.</p>
+</div>
+<h3 id="what-we-measured">What we measured<a class="heading-anchor" href="#what-we-measured" title="Link to this section">#</a></h3>
+<p>A trap costs 3 cycles. Why 3, when a branch costs 2? A branch is decided in EX with two younger instructions behind it; a trap is taken in MEM, one stage later, with three. One stage later, one more wasted slot.</p>
+<p>And the kernels? None of them trap, so every cycle count is identical to Phase 1. This phase bought <em>correctness</em>, not speed, and that's fine. A fast processor that can't stop cleanly when something goes wrong isn't one you can trust.</p>
+<div class="callout callout-watch">
+<p>📺 <strong>Watch:</strong> DDCA lecture <strong>13</strong>. It covers precise exceptions <em>and</em> the reorder buffer; Phase 2 needs the first half, and Part 2 comes back for the second. To read: the exceptions section of Patterson and Hennessy chapter 4.</p>
+</div>
+<h2 id="whats-next-the-memory-wall">What's next: the memory wall<a class="heading-anchor" href="#whats-next-the-memory-wall" title="Link to this section">#</a></h2>
+<p>Let's take stock: a referee that defines "correct" once, a pipeline whose every cycle we can explain, and exceptions with a clean cut. Not bad for sand that used to think every shift was an add.</p>
+<p>But we've been cheating. Memory has been answering in the <em>same cycle</em> it was asked, and no real memory does that. In Part 2 we make every memory access take ten cycles, like a grown-up machine... and every kernel becomes about ten times slower, whatever it does, because every single instruction has to be fetched from memory. All that careful pipelining, and the assembly line is starved for parts. (The cure, it turns out, is not a cleverer core.)</p>
+<p>How caches, branch prediction, prefetching and an out-of-order core claw all of that back is the story of <a href="../cache-22-part-2/">Part 2: The need for speed</a>.</p>
+<p><strong>If you only remember one thing:</strong> before you make a processor fast, build the thing that tells you it's <em>right</em>. Every clever trick after that is just "how many cooks"; the recipe never changes.</p>
+<hr>
+<p>The code, the tools and every number in this post live at <a href="https://github.com/IamSid44/Cache-22">github.com/IamSid44/Cache-22</a>. Want to go deeper? There's a study guide that walks through the real code session by session, with commands to run and questions to check yourself: <a href="https://github.com/IamSid44/Cache-22/blob/main/docs/learn/00_START_HERE.md">docs/learn/00_START_HERE.md</a>. And once more, with feeling: go watch <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">Prof. Mutlu's lectures</a>.</p>
+      </div>
+
+      <nav class="pager" aria-label="More in this series">
+        
+        <a class="pager-next" href="../cache-22-part-2/" rel="next"><span class="label">Next · Part 2</span><span>The need for speed</span></a>
+      </nav>
+      <footer class="post-foot">
+        <p>Written by <a href="../../">Siddarth Gottumukkula</a>. Questions or corrections are welcome by <a href="mailto:siddarth.g@students.iiit.ac.in">email</a>.</p>
+        <p class="post-foot-links"><a href="../">All writing</a> · <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fiamsid44.github.io%2Fblog%2Fcache-22-part-1%2F" rel="noopener">Share on LinkedIn</a></p>
+      </footer>
+    </article>
+  </main>
+
+  <footer class="blog-footer">
+    <div class="blog-wrap blog-footer-inner">
+      <p>© 2026 Siddarth Gottumukkula</p>
+      <ul>
+        <li><a href="../../">Home</a></li>
+        <li><a href="https://github.com/IamSid44" rel="me">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/siddarth-gottumukkula/" rel="me">LinkedIn</a></li>
+        <li><a href="mailto:siddarth.g@students.iiit.ac.in">Email</a></li>
+      </ul>
+    </div>
+  </footer>
+</body>
+</html>
