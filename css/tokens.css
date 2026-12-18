@@ -59,6 +59,8 @@
   --radius: 2px;
   --header-h: 56px;
   --pitch: 28px; /* spacing of the backdrop lattice */
+  --to-top-size: 40px; /* back-to-top button, and its distance from the viewport edges */
+  --to-top-inset: clamp(14px, 3vw, 24px);
 
   /* motion */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);

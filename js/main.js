@@ -1,15 +1,17 @@
-// Entry point: load the content manifest, render each section into its slot,
-// then wire the page-wide interactions and the backdrop.
+// Entry point: load the content manifest (and the blog's post list), render each
+// section into its slot, then wire the page-wide interactions and the backdrop.
 import { renderNav } from "./components/nav.js";
 import { renderHero } from "./components/hero.js";
 import { renderAbout } from "./components/about.js";
 import { renderResearch } from "./components/research.js";
 import { renderProjects } from "./components/projects.js";
+import { renderBlogs } from "./components/blogs.js";
 import { renderExperience } from "./components/experience.js";
 import { renderBackground } from "./components/background.js";
 import { renderFooter } from "./components/footer.js";
 import { initToggles, initCopy, initReveal, initOpenLinks, initSectionPulse } from "./lib/interactions.js";
 import { initBackdrop } from "./lib/backdrop.js";
+import { initToTop } from "./lib/totop.js";
 
 const SECTIONS = {
   nav: renderNav,
@@ -17,6 +19,7 @@ const SECTIONS = {
   about: renderAbout,
   research: renderResearch,
   projects: renderProjects,
+  blogs: renderBlogs,
   experience: renderExperience,
   background: renderBackground,
   footer: renderFooter,
@@ -24,6 +27,11 @@ const SECTIONS = {
 
 async function start() {
   initBackdrop(); // does not depend on the content
+
+  // Written by blog/build.py. Optional: without it the Blogs section still links to blog/.
+  const blogPosts = fetch("blog/posts.json")
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null);
 
   let data;
   try {
@@ -40,6 +48,7 @@ async function start() {
     main.prepend(note);
     return;
   }
+  data.blog = await blogPosts;
 
   for (const [slot, render] of Object.entries(SECTIONS)) {
     const el = document.querySelector(`[data-slot="${slot}"]`);
@@ -56,6 +65,7 @@ async function start() {
   initOpenLinks();
   initReveal();
   initSectionPulse();
+  initToTop({ hideNear: ".footer-base" }); // the footer has its own "Back to top" link
   document.documentElement.classList.add("is-ready");
 }
 

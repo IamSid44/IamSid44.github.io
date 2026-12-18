@@ -331,6 +331,46 @@ button.chip[aria-pressed="true"] .count {
   transform: none;
 }
 
+/* ---- back-to-top button (js/lib/totop.js), on the home page and every blog page ---- */
+.to-top {
+  position: fixed;
+  right: calc(var(--to-top-inset) + env(safe-area-inset-right, 0px));
+  bottom: calc(var(--to-top-inset) + env(safe-area-inset-bottom, 0px));
+  z-index: 40; /* under the sticky header and its mobile menu */
+  display: grid;
+  place-items: center;
+  width: var(--to-top-size);
+  height: var(--to-top-size);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--muted);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(8px);
+  transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s linear var(--dur),
+    color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0s;
+}
+.to-top:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.to-top:active {
+  transform: translateY(1px);
+}
+@media print {
+  .to-top {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

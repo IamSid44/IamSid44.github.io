@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Writing · Siddarth Gottumukkula</title>
+  <title>Blogs · Siddarth Gottumukkula</title>
   <meta name="description" content="Long-form notes on processors, caches, accelerators and the systems around them.">
   <meta name="author" content="Siddarth Gottumukkula">
   <link rel="canonical" href="https://iamsid44.github.io/blog/">
 
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Siddarth Gottumukkula">
-  <meta property="og:title" content="Writing · Siddarth Gottumukkula">
+  <meta property="og:title" content="Blogs · Siddarth Gottumukkula">
   <meta property="og:description" content="Long-form notes on processors, caches, accelerators and the systems around them.">
   <meta property="og:url" content="https://iamsid44.github.io/blog/">
   <meta property="og:image" content="https://iamsid44.github.io/assets/portrait-600.jpg">
@@ -37,7 +37,7 @@
         <span>Siddarth Gottumukkula</span>
       </a>
       <nav class="blog-nav" aria-label="Site">
-        <a href="./" aria-current="page">Writing</a>
+        <a href="./" aria-current="page">Blogs</a>
         <a href="../#projects">Projects</a>
       </nav>
     </div>
@@ -45,7 +45,7 @@
 
   <main id="main" class="blog-wrap">
     <header class="post-head">
-      <p class="label">Writing</p>
+      <p class="label">Blogs</p>
       <h1 class="post-title">Notes from the bench</h1>
       <p class="post-dek">Long-form notes on processors, caches, accelerators and the systems around them.</p>
     </header>
@@ -55,33 +55,23 @@
         <ol class="index-list">
           <li class="index-post">
             <a href="cache-22-part-1/"><span class="series-num mono">01</span><span class="index-title">Teaching sand to keep its promises</span></a>
-            <p class="index-dek">How a quirky course project became a RISC-V core with a golden-model referee, a five-stage pipeline and precise exceptions.</p>
-            <p class="label"><time datetime="2026-11-17">17 November 2026</time> · 20 min read</p>
+            <p class="index-dek">Where Cache-22 starts, and how a golden-model checker, a five-stage RV64I pipeline and precise exceptions were built on top of a course project.</p>
+            <p class="label"><time datetime="2026-11-17">17 November 2026</time> · 25 min read</p>
           </li>
           <li class="index-post">
             <a href="cache-22-part-2/"><span class="series-num mono">02</span><span class="index-title">The need for speed</span></a>
-            <p class="index-dek">Caches, branch prediction, prefetching, an out-of-order core and two instructions per cycle: what each one really bought a RISC-V core.</p>
-            <p class="label"><time datetime="2026-11-17">17 November 2026</time> · 22 min read</p>
+            <p class="index-dek">Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.</p>
+            <p class="label"><time datetime="2026-11-17">17 November 2026</time> · 29 min read</p>
           </li>
           <li class="index-post">
             <a href="cache-22-part-3/"><span class="series-num mono">03</span><span class="index-title">Catch-22: when the obvious fix backfires</span></a>
-            <p class="index-dek">Cache policies, a second-level cache and 903 sweep runs: when the obvious fix makes a processor slower, and how 198 planted bugs kept us honest.</p>
-            <p class="label"><time datetime="2026-11-17">17 November 2026</time> · 23 min read</p>
+            <p class="index-dek">Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.</p>
+            <p class="label"><time datetime="2026-11-17">17 November 2026</time> · 27 min read</p>
           </li>
         </ol>
       </section>
   </main>
 
-  <footer class="blog-footer">
-    <div class="blog-wrap blog-footer-inner">
-      <p>© 2026 Siddarth Gottumukkula</p>
-      <ul>
-        <li><a href="../">Home</a></li>
-        <li><a href="https://github.com/IamSid44" rel="me">GitHub</a></li>
-        <li><a href="https://www.linkedin.com/in/siddarth-gottumukkula/" rel="me">LinkedIn</a></li>
-        <li><a href="mailto:siddarth.g@students.iiit.ac.in">Email</a></li>
-      </ul>
-    </div>
-  </footer>
+  <script type="module">import { initToTop } from "../js/lib/totop.js"; initToTop();</script>
 </body>
 </html>

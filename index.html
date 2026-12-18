@@ -33,6 +33,7 @@
   <link rel="preload" href="assets/fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/geist-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="content-manifest.json" as="fetch" crossorigin>
+  <link rel="preload" href="blog/posts.json" as="fetch" crossorigin>
 
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
@@ -48,10 +49,12 @@
   <link rel="modulepreload" href="js/components/about.js">
   <link rel="modulepreload" href="js/components/research.js">
   <link rel="modulepreload" href="js/components/projects.js">
+  <link rel="modulepreload" href="js/components/blogs.js">
   <link rel="modulepreload" href="js/lib/glyphs.js">
   <link rel="modulepreload" href="js/components/experience.js">
   <link rel="modulepreload" href="js/components/background.js">
   <link rel="modulepreload" href="js/components/footer.js">
+  <link rel="modulepreload" href="js/lib/totop.js">
   <script type="module" src="js/main.js"></script>
 
   <script type="application/ld+json">
@@ -121,6 +124,16 @@
       </div>
     </section>
 
+    <section id="blogs" class="section" aria-labelledby="h-blogs">
+      <div class="wrap section-grid">
+        <header class="section-head" data-reveal>
+          <h2 id="h-blogs">Blogs</h2>
+          <p>Long-form notes on processors, caches, accelerators and the systems around them.</p>
+        </header>
+        <div class="section-body" data-slot="blogs"></div>
+      </div>
+    </section>
+
     <section id="experience" class="section" aria-labelledby="h-experience">
       <div class="wrap section-grid">
         <header class="section-head" data-reveal>
@@ -151,7 +164,7 @@
       <p>This page renders its content with JavaScript. Without it, you can still reach me:</p>
       <p>
         <a href="assets/Siddarth_Gottumukkula_CV.pdf">CV (PDF)</a> ·
-        <a href="blog/">Writing</a> ·
+        <a href="blog/">Blogs</a> ·
         <a href="https://github.com/IamSid44">GitHub</a> ·
         <a href="https://www.linkedin.com/in/siddarth-gottumukkula/">LinkedIn</a> ·
         <a href="mailto:siddarth.g@students.iiit.ac.in">siddarth.g@students.iiit.ac.in</a>

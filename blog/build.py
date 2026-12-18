@@ -1,10 +1,11 @@
-"""Build the blog: blog/src/*.md -> blog/<slug>/index.html and blog/index.html.
+"""Build the blog: blog/src/*.md -> blog/<slug>/index.html, blog/index.html and blog/posts.json.
 
 Usage (from anywhere):
     python blog/build.py            # build every post whose front matter has draft: false
     python blog/build.py --drafts   # also build drafts, marked noindex, to preview them
 
-Only index.html files are written. Nothing is deleted, so each post's img/ folder
+posts.json lists the published posts for the Blogs section of the home page
+(js/components/blogs.js). Only index.html files and posts.json are written. Nothing is deleted, so each post's img/ folder
 (and any page left over from a renamed slug) stays where it is. Running it twice
 gives the same output.
 """
@@ -13,11 +14,11 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import html
+import json
 import math
 import re
 import struct
 import sys
-import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -25,9 +26,14 @@ import markdown
 
 SITE = "https://iamsid44.github.io"
 AUTHOR = "Siddarth Gottumukkula"
-GITHUB = "https://github.com/IamSid44"
-LINKEDIN = "https://www.linkedin.com/in/siddarth-gottumukkula/"
 EMAIL = "siddarth.g@students.iiit.ac.in"
+LINKEDIN = "https://www.linkedin.com/in/siddarth-gottumukkula/"
+# Closing note on every post.
+FEEDBACK = (
+    "Have a question, spotted a mistake, or think a part could be explained more clearly? "
+    f'I would be glad to hear from you, by <a href="mailto:{EMAIL}">email</a> '
+    f'or on <a href="{LINKEDIN}" rel="noopener">LinkedIn</a>.'
+)
 WORDS_PER_MINUTE = 220
 
 BLOG_DIR = Path(__file__).resolve().parent
@@ -266,8 +272,8 @@ def head(*, title: str, description: str, canonical: str, root: str, og: dict[st
 
 
 def header(root: str, blog: str, current: str) -> str:
-    """current: 'page' on the list itself, 'true' on a post (inside Writing, not the Writing page)."""
-    cur = lambda name: f' aria-current="{current}"' if name == "writing" and current else ""  # noqa: E731
+    """current: 'page' on the list itself, 'true' on a post (inside Blogs, not the Blogs page)."""
+    cur = lambda name: f' aria-current="{current}"' if name == "blogs" and current else ""  # noqa: E731
     return f"""<body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="blog-header">
@@ -277,7 +283,7 @@ def header(root: str, blog: str, current: str) -> str:
         <span>{AUTHOR}</span>
       </a>
       <nav class="blog-nav" aria-label="Site">
-        <a href="{blog}"{cur("writing")}>Writing</a>
+        <a href="{blog}"{cur("blogs")}>Blogs</a>
         <a href="{root}#projects">Projects</a>
       </nav>
     </div>
@@ -285,23 +291,9 @@ def header(root: str, blog: str, current: str) -> str:
 """
 
 
-# Copyright year: the year of the newest post, so the output depends only on the sources.
-YEAR = dt.date.today().year
-
-
-def footer(root: str) -> str:
-    year = YEAR
-    return f"""  <footer class="blog-footer">
-    <div class="blog-wrap blog-footer-inner">
-      <p>© {year} {AUTHOR}</p>
-      <ul>
-        <li><a href="{root}">Home</a></li>
-        <li><a href="{GITHUB}" rel="me">GitHub</a></li>
-        <li><a href="{LINKEDIN}" rel="me">LinkedIn</a></li>
-        <li><a href="mailto:{EMAIL}">Email</a></li>
-      </ul>
-    </div>
-  </footer>
+def page_end(root: str) -> str:
+    """No footer: the page ends with its content. The back-to-top button is shared with the home page."""
+    return f"""  <script type="module">import {{ initToTop }} from "{root}js/lib/totop.js"; initToTop();</script>
 </body>
 </html>
 """
@@ -374,7 +366,6 @@ def render_post(post: Post) -> str:
         elif not (post.out_dir / post.og_image).exists():
             print(f"  warning: {post.source.name}: og_image {post.og_image} not found", file=sys.stderr)
 
-    share = "https://www.linkedin.com/sharing/share-offsite/?url=" + urllib.parse.quote(post.url, safe="")
     draft_note = '<p class="draft-note label">Draft: not listed and not indexed</p>' if post.draft else ""
     return (
         head(
@@ -399,16 +390,15 @@ def render_post(post: Post) -> str:
       <div class="post-body">
 {post.body_html}
       </div>
+      <aside class="post-feedback" aria-label="Feedback">
+        <p>{FEEDBACK}</p>
+      </aside>
 {pager(post)}
-      <footer class="post-foot">
-        <p>Written by <a href="{root}">{AUTHOR}</a>. Questions or corrections are welcome by <a href="mailto:{EMAIL}">email</a>.</p>
-        <p class="post-foot-links"><a href="{blog}">All writing</a> · <a href="{e(share)}" rel="noopener">Share on LinkedIn</a></p>
-      </footer>
     </article>
   </main>
 
 """
-        + footer(root)
+        + page_end(root)
     )
 
 
@@ -456,20 +446,20 @@ def render_index(posts: list[Post]) -> str:
     og = {
         "og:type": "website",
         "og:site_name": AUTHOR,
-        "og:title": f"Writing · {AUTHOR}",
+        "og:title": f"Blogs · {AUTHOR}",
         "og:description": description,
         "og:url": f"{SITE}/blog/",
         "og:image": f"{SITE}/assets/portrait-600.jpg",
         "twitter:card": "summary",
     }
     return (
-        head(title=f"Writing · {AUTHOR}", description=description, canonical=f"{SITE}/blog/", root=root, og=og, noindex=False)
+        head(title=f"Blogs · {AUTHOR}", description=description, canonical=f"{SITE}/blog/", root=root, og=og, noindex=False)
         + "\n"
         + header(root, blog, "page")
         + f"""
   <main id="main" class="blog-wrap">
     <header class="post-head">
-      <p class="label">Writing</p>
+      <p class="label">Blogs</p>
       <h1 class="post-title">Notes from the bench</h1>
       <p class="post-dek">{e(description)}</p>
     </header>
@@ -477,8 +467,28 @@ def render_index(posts: list[Post]) -> str:
   </main>
 
 """
-        + footer(root)
+        + page_end(root)
     )
+
+
+# ---------------------------------------------------------------- posts.json
+
+def posts_json(posts: list[Post]) -> str:
+    """Published posts for the home page, series parts in order. url is relative to the site root."""
+    ordered = sorted(posts, key=lambda p: (p.series == "", p.series, p.part, p.date))
+    items = [
+        {
+            "title": p.title,
+            "url": f"blog/{p.slug}/",
+            "date": p.date.isoformat(),
+            "description": p.description,
+            "series": p.series,
+            "part": p.part,
+            "minutes": p.minutes,
+        }
+        for p in ordered
+    ]
+    return json.dumps({"posts": items}, ensure_ascii=False, indent=2) + "\n"
 
 
 # ---------------------------------------------------------------- main
@@ -530,16 +540,13 @@ def main() -> int:
         if p.draft and p.series:
             p.siblings = sorted(series.get(p.series, []) + [p], key=lambda q: (q.part, q.date))
 
-    global YEAR
-    if published:
-        YEAR = max(p.date for p in published).year
-
     print(f"Building {len(build)} post(s) from blog/src/")
     for p in build:
         p.body_html = render_body(p)
         p.minutes = reading_minutes(p.body_md)
         write(p.out_dir / "index.html", render_post(p))
     write(BLOG_DIR / "index.html", render_index(published))
+    write(BLOG_DIR / "posts.json", posts_json(published))
     for p in skipped:
         print(f"  {'skipped':<10}blog/src/{p.source.name} (draft: true; --drafts builds it)")
     return 0

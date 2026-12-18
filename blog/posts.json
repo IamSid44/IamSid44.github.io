@@ -1,0 +1,31 @@
+{
+  "posts": [
+    {
+      "title": "Teaching sand to keep its promises",
+      "url": "blog/cache-22-part-1/",
+      "date": "2026-11-17",
+      "description": "Where Cache-22 starts, and how a golden-model checker, a five-stage RV64I pipeline and precise exceptions were built on top of a course project.",
+      "series": "Cache-22: building a processor, one headache at a time",
+      "part": 1,
+      "minutes": 25
+    },
+    {
+      "title": "The need for speed",
+      "url": "blog/cache-22-part-2/",
+      "date": "2026-11-17",
+      "description": "Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.",
+      "series": "Cache-22: building a processor, one headache at a time",
+      "part": 2,
+      "minutes": 29
+    },
+    {
+      "title": "Catch-22: when the obvious fix backfires",
+      "url": "blog/cache-22-part-3/",
+      "date": "2026-11-17",
+      "description": "Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.",
+      "series": "Cache-22: building a processor, one headache at a time",
+      "part": 3,
+      "minutes": 27
+    }
+  ]
+}

@@ -8,7 +8,7 @@ const LINKS = [
   ["about", "About"],
   ["research", "Research"],
   ["projects", "Projects"],
-  ["writing", "Writing", "blog/"],
+  ["blogs", "Blogs"],
   ["experience", "Experience"],
   ["contact", "Contact"],
 ];

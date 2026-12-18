@@ -1,6 +1,6 @@
 # Blog
 
-Posts are Markdown files in `blog/src/`. `build.py` turns each one into `blog/<slug>/index.html` and rebuilds the list at `blog/index.html`. The generated HTML is committed; GitHub Pages serves it as is.
+Posts are Markdown files in `blog/src/`. `build.py` turns each one into `blog/<slug>/index.html` and rebuilds the list at `blog/index.html`, plus `blog/posts.json`, which feeds the Blogs section of the home page. The generated files are committed; GitHub Pages serves it as is.
 
 ## Add a post
 

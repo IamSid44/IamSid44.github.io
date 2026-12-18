@@ -1,9 +1,9 @@
-/* Blog: header and footer for the static post pages, article typography, code,
+/* Blog: header for the static post pages, article typography, code,
    tables, callouts, details and figures. Loaded after tokens.css and base.css;
    every colour comes from tokens.css, so the light theme follows automatically. */
 
 /* ============ page frame ============ */
-/* One column for header, article and footer. 45rem holds about 68 characters of the
+/* One column for header and article. 45rem holds about 68 characters of the
    article's 18px body text; it is set in rem so every row of the page lines up. */
 .blog-wrap {
   width: 100%;
@@ -11,14 +11,10 @@
   margin-inline: auto;
   padding-inline: clamp(16px, 4vw, 40px);
 }
-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
+/* The page ends with its content. The bottom padding keeps the last element
+   (the series pager) clear of the fixed back-to-top button. */
 body > main {
-  flex: 1;
-  padding-block: clamp(28px, 6vw, 64px) var(--section-y);
+  padding-block: clamp(28px, 6vw, 64px) max(var(--section-y), calc(var(--to-top-size) + 2 * var(--to-top-inset)));
 }
 
 /* ============ header ============ */
@@ -88,29 +84,6 @@ body > main {
   background: var(--accent);
 }
 
-/* ============ footer ============ */
-.blog-footer {
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-  font-size: var(--t-xs);
-  color: var(--muted);
-}
-.blog-footer-inner {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px 24px;
-  padding-block: 22px 28px;
-}
-.blog-footer ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-}
-.blog-footer a {
-  text-decoration: none;
-}
-
 /* ============ post head ============ */
 .post-head {
   display: flex;
@@ -133,6 +106,24 @@ body > main {
   color: var(--muted);
   font-size: var(--t-md);
   line-height: 1.55;
+}
+/* closing note inviting questions and corrections, on every post */
+.post-feedback {
+  margin-top: 3rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--t-sm);
+  line-height: 1.6;
+}
+.post-feedback p {
+  margin: 0;
+}
+.post-feedback a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
 }
 .draft-note {
   align-self: flex-start;
@@ -524,7 +515,7 @@ body > main {
   font-style: normal;
 }
 
-/* ============ series pager and post footer ============ */
+/* ============ series pager ============ */
 .pager {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -550,19 +541,6 @@ body > main {
 .pager-next {
   grid-column: 2;
   text-align: right;
-}
-.post-foot {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: clamp(32px, 5vw, 48px);
-  padding-top: 20px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--t-sm);
-}
-.post-foot a {
-  text-decoration-color: var(--accent);
 }
 @media (max-width: 560px) {
   .pager {
@@ -632,7 +610,6 @@ body > main {
 
 @media print {
   .blog-header,
-  .blog-footer,
   .pager,
   .heading-anchor {
     display: none;

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The need for speed · Siddarth Gottumukkula</title>
-  <meta name="description" content="Caches, branch prediction, prefetching, an out-of-order core and two instructions per cycle: what each one really bought a RISC-V core.">
+  <meta name="description" content="Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.">
   <meta name="author" content="Siddarth Gottumukkula">
   <link rel="canonical" href="https://iamsid44.github.io/blog/cache-22-part-2/">
 
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Siddarth Gottumukkula">
   <meta property="og:title" content="The need for speed">
-  <meta property="og:description" content="Caches, branch prediction, prefetching, an out-of-order core and two instructions per cycle: what each one really bought a RISC-V core.">
+  <meta property="og:description" content="Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.">
   <meta property="og:url" content="https://iamsid44.github.io/blog/cache-22-part-2/">
   <meta property="og:image" content="https://iamsid44.github.io/blog/cache-22-part-2/img/speedup.png">
   <meta property="og:image:alt" content="The need for speed">
@@ -19,10 +19,10 @@
   <meta property="article:author" content="Siddarth Gottumukkula">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="The need for speed">
-  <meta name="twitter:description" content="Caches, branch prediction, prefetching, an out-of-order core and two instructions per cycle: what each one really bought a RISC-V core.">
+  <meta name="twitter:description" content="Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.">
   <meta name="twitter:image" content="https://iamsid44.github.io/blog/cache-22-part-2/img/speedup.png">
-  <meta property="og:image:width" content="1800">
-  <meta property="og:image:height" content="608">
+  <meta property="og:image:width" content="660">
+  <meta property="og:image:height" content="356">
 
   <meta name="theme-color" content="#131416">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23131416'/%3E%3Cg fill='%23C2A56B'%3E%3Crect x='6' y='18' width='3' height='8'/%3E%3Crect x='11' y='12' width='3' height='14'/%3E%3Crect x='16' y='6' width='3' height='20'/%3E%3Crect x='21' y='15' width='3' height='11'/%3E%3C/g%3E%3C/svg%3E">
@@ -45,7 +45,7 @@
         <span>Siddarth Gottumukkula</span>
       </a>
       <nav class="blog-nav" aria-label="Site">
-        <a href="../" aria-current="true">Writing</a>
+        <a href="../" aria-current="true">Blogs</a>
         <a href="../../#projects">Projects</a>
       </nav>
     </div>
@@ -54,9 +54,9 @@
   <main id="main" class="blog-wrap">
     <article class="post">
       <header class="post-head">
-        <p class="label post-meta"><time datetime="2026-11-17">17 November 2026</time> · 22 min read</p>
+        <p class="label post-meta"><time datetime="2026-11-17">17 November 2026</time> · 29 min read</p>
         <h1 class="post-title">The need for speed</h1>
-        <p class="post-dek">Caches, branch prediction, prefetching, an out-of-order core and two instructions per cycle: what each one really bought a RISC-V core.</p>
+        <p class="post-dek">Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.</p>
       <nav class="series" aria-label="Series: Cache-22: building a processor, one headache at a time">
         <p class="label">Part 2 of 3 · Cache-22: building a processor, one headache at a time</p>
         <ol>
@@ -67,57 +67,69 @@
 
       <div class="post-body">
 <h2 id="previously-on-cache-22">Previously, on Cache-22<a class="heading-anchor" href="#previously-on-cache-22" title="Link to this section">#</a></h2>
-<p>In <a href="../cache-22-part-1/">Part 1</a> we built a Python <strong>golden model</strong> whose <strong>commit trace</strong> (one line per finished instruction) the processor must match line for line, a five-stage <strong>pipeline</strong> (an assembly line with five instructions in progress at once) for <strong>RV64I</strong>, the 64-bit base RISC-V instruction set, and <strong>precise exceptions</strong>. Correct, tidy, and living in a fantasy: memory answered in the same cycle it was asked.</p>
-<p>This part leaves the fantasy, gets knocked flat, and climbs back up with five tricks every modern processor uses.</p>
+<p>The series starts from a course project: a single-cycle (sequential) RV64 core, later pipelined into five stages, both supporting eight instructions. <a href="../cache-22-part-1/">Part 1</a> built on that pipeline. It added a Python <strong>golden model</strong> whose <strong>commit trace</strong> (one line per completed instruction) the processor must match line for line, extended the core to all of <strong>RV64I</strong>, the 64-bit base RISC-V instruction set, and added <strong>precise exceptions</strong>. Throughout Part 1, memory answered in the same cycle it was asked, which no real memory does.</p>
+<p>This part removes that assumption, measures what it costs, and then recovers the performance with five techniques that modern processors use: caches, branch prediction, prefetching, out-of-order execution and superscalar execution.</p>
 <div class="callout callout-credit">
 <p><strong>Standing on the shoulders of giants.</strong> Every idea in this part comes from Prof. Onur Mutlu's <em>Digital Design and Computer Architecture</em> (DDCA) lectures at ETH Zürich, Spring 2025: the caches, the 2-bit counter, the three ways to grade a prefetcher, Tomasulo's algorithm and the reorder buffer. I watched each lecture before starting its phase, and the design follows them. They're free: the <a href="https://safari.ethz.ch/ddca/spring2025/doku.php?id=start">course page</a>, the <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">Spring 2025 playlist</a> and <a href="https://www.youtube.com/@OnurMutluLectures">the channel</a>. Two textbooks filled the gaps: Patterson and Hennessy's <em>Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition</em>, and Harris and Harris's <em>Digital Design and Computer Architecture, RISC-V Edition</em>.</p>
 </div>
-<p>Quick vocabulary:</p>
+<p>Some vocabulary:</p>
 <ul>
-<li>A <strong>cycle</strong> is one clock tick. <strong>IPC</strong> (instructions per cycle) is how many instructions finish per cycle on average.</li>
-<li>A <strong>kernel</strong> is one of the repo's small benchmark programs, each built so one part of the machine visibly changes its cycle count.</li>
-<li>The five stages are fetch (<strong>IF</strong>), decode (<strong>ID</strong>), execute (<strong>EX</strong>, where the <strong>ALU</strong>, the arithmetic-logic unit, computes), memory (<strong>MEM</strong>) and write back (<strong>WB</strong>).</li>
-<li>When fetch has gone the wrong way, the instructions it pulled in are <strong>flushed</strong> (thrown away): two lost cycles on every taken branch and jump.</li>
+<li>A <strong>cycle</strong> is one clock tick. <strong>IPC</strong> (instructions per cycle) is how many instructions complete per cycle on average.</li>
+<li>A <strong>kernel</strong> is one of the project's small benchmark programs, each written so that one part of the machine visibly changes its cycle count. Fifteen of them are used in this part.</li>
+<li>The five pipeline stages are fetch (<strong>IF</strong>), decode (<strong>ID</strong>), execute (<strong>EX</strong>, where the <strong>ALU</strong>, the arithmetic-logic unit, computes), memory (<strong>MEM</strong>) and write back (<strong>WB</strong>).</li>
+<li>In the pipeline of Part 1, fetch always continues with the next instruction in memory (static predict-not-taken), and branches and jumps are resolved in EX. A taken branch or jump therefore <strong>flushes</strong> (discards) the two instructions fetched behind it, at a cost of two cycles.</li>
 </ul>
-<p>Everything is simulated, and a cycle count only counts if the run matched the golden model.</p>
+<p>Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.</p>
 <h2 id="phase-3-the-memory-wall">Phase 3: the memory wall<a class="heading-anchor" href="#phase-3-the-memory-wall" title="Link to this section">#</a></h2>
-<h3 id="oh-no-this-is-devastating-to-performance-we-are-constrained-by-memory-access">Oh no, this is devastating to performance: we are constrained by memory access!<a class="heading-anchor" href="#oh-no-this-is-devastating-to-performance-we-are-constrained-by-memory-access" title="Link to this section">#</a></h3>
-<p>Real memory is far slower than a processor, so in Phase 3 memory got honest: every transfer takes <strong>10 cycles</strong>. The pipeline fetches an instruction <em>from memory</em> every cycle, so the machine ran about <strong>ten times slower</strong>, whatever the program did. IPC fell from 0.5–0.9 to 0.06–0.09 on every kernel.</p>
-<p>Our processor spends most of its life… waiting. Relatable. This gap between a fast processor and a slow memory is the <strong>memory wall</strong>.</p>
-<h3 id="the-idea-a-bookshelf-beside-your-desk">The idea: a bookshelf beside your desk<a class="heading-anchor" href="#the-idea-a-bookshelf-beside-your-desk" title="Link to this section">#</a></h3>
-<p>Programs have <strong>locality</strong>: what you used just now, you'll likely use again soon (<strong>temporal</strong>: a loop), and what's <em>next to</em> it too (<strong>spatial</strong>: an array read in order).</p>
-<p>Picture a library. Main memory is the basement stacks: everything is there, but every trip is slow. A <strong>cache</strong> is a small bookshelf beside your desk holding copies of what you've been reading. Book on the shelf? A <strong>hit</strong>, answered in the same cycle. Not there? A <strong>miss</strong>: a trip downstairs, for the whole box rather than one page, since you'll probably want the neighbours. That box is a <strong>line</strong>: 32 bytes here, four 8-byte <strong>doublewords</strong> or eight instructions.</p>
-<p>Cache-22 got two 1 KiB caches (32 lines each), one for instructions and one for data, since fetch and data access happen in the <em>same</em> cycle (lecture 22's reason for split caches). Each cache is divided into <strong>sets</strong>, and part of the address picks the one set a line may live in. The first cache is <strong>direct-mapped</strong>: one line per set.</p>
+<h3 id="the-problem-memory-is-slow">The problem: memory is slow<a class="heading-anchor" href="#the-problem-memory-is-slow" title="Link to this section">#</a></h3>
+<p>Real memory is far slower than a processor. In Phase 3 the ideal memory was replaced with one that takes <strong>10 cycles</strong> for every transfer. Because the pipeline fetches an instruction from memory every cycle, every kernel ran about <strong>ten times slower</strong>, whatever it computed: IPC fell from 0.5–0.9 to 0.06–0.09.</p>
+<p>The processor now spends most of its time waiting. This gap between a fast processor and a slow memory is known as the <strong>memory wall</strong>.</p>
+<h3 id="the-idea-a-small-fast-copy-close-by">The idea: a small, fast copy close by<a class="heading-anchor" href="#the-idea-a-small-fast-copy-close-by" title="Link to this section">#</a></h3>
+<p>Programs have <strong>locality</strong>: data used recently is likely to be used again soon (<strong>temporal</strong> locality, as in a loop), and so is the data next to it (<strong>spatial</strong> locality, as in an array read in order).</p>
+<p>Think of a library. Main memory is the basement stacks: everything is there, but every trip is slow. A <strong>cache</strong> is a small shelf beside your desk holding copies of what you have been reading. If the book is on the shelf, that is a <strong>hit</strong>, answered in the same cycle. If not, it is a <strong>miss</strong>: a trip to the basement, fetching a whole box rather than one page, because the neighbouring pages are likely to be wanted next. That box is a <strong>line</strong>: 32 bytes here, which is four 8-byte <strong>doublewords</strong> or eight instructions.</p>
+<p>Cache-22 has two 1 KiB caches (32 lines each), one for instructions and one for data, because fetch and data access happen in the same cycle in different stages. Each cache is divided into <strong>sets</strong>, and part of the address selects the one set a line may occupy. The first cache is <strong>direct-mapped</strong>: one line per set.</p>
 <details>
-<summary>Deep dive: how an address picks its set (tag, index and offset)</summary>
-<p>The cache cuts each address into three fields:</p>
+<summary>Deep dive: the address split (tag, index and offset)</summary>
+<p>The cache divides each address into three fields:</p>
 <ul>
 <li>the <strong>offset</strong>: which byte inside the line;</li>
 <li>the <strong>index</strong>: which set the line must go in;</li>
-<li>the <strong>tag</strong>: everything left, stored with the line so the cache can tell apart lines that share a set.</li>
+<li>the <strong>tag</strong>: all remaining upper bits, stored with the line so that the cache can tell apart lines that share a set.</li>
 </ul>
-<p>With 32-byte lines (2⁵) and 32 sets (2⁵), that's 5 offset bits, 5 index bits, and the rest is tag. The study guide's example: the <code>conflict</code> kernel has an array <code>A</code> starting at <code>0x4000</code>, so <code>A[37]</code> sits at <code>0x4000 + 37 × 8 = 0x4128</code>:</p>
+<p>With 32-byte lines (2⁵) and 32 sets (2⁵), that is 5 offset bits, 5 index bits, and the rest is tag. As an example, the <code>conflict</code> kernel has an array <code>A</code> starting at <code>0x4000</code>, so <code>A[37]</code> is at <code>0x4000 + 37 × 8 = 0x4128</code>:</p>
 <pre data-lang="text"><code class="language-text">address 0x4128 = 0100 00|01 001|0 1000
                  tag      index  offset
 tag    = 0b010000 = 0x10
 index  = 0b01001  = 9        -&gt; set 9
 offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 </code></pre>
-<p><code>B[37]</code>, 4,096 bytes further on at <code>0x5128</code>, has the same index 9 and a different tag (<code>0x14</code>). Remember set 9.</p>
+<p><code>B[37]</code>, 4,096 bytes further on at <code>0x5128</code>, has the same index (9) and a different tag (<code>0x14</code>). Both compete for set 9, which matters for the <code>conflict</code> kernel below.</p>
 </details>
 <figure class="figure">
-<a class="figure-link" href="img/cache.svg"><img alt="Inside the cache: an address is split into tag, set index and byte offset; the set's tags are compared; a hit answers in the same cycle, a miss chooses a victim and fetches the line, with optional victim buffer, write buffer and prefetcher" src="img/cache.svg" width="980" height="485" loading="lazy" decoding="async"></a>
-<figcaption>One cache module serves as both instruction and data cache. Phase 3 uses its plainest form; the prefetcher arrives in Phase 5, the two buffers in Part 3.</figcaption>
+<a class="figure-link" href="img/cache.svg"><img alt="Inside the cache: an address is split into tag, set index and byte offset; the set's tags are compared; a hit answers in the same cycle, a miss chooses a victim and fetches the line, with optional victim buffer, write buffer and prefetcher" src="img/cache.svg" width="670" height="330" loading="lazy" decoding="async"></a>
+<figcaption>Structure of the cache module, which serves as both the instruction cache and the data cache. The address is split into tag, set index and byte offset, and the tags of the selected set are compared; a hit returns data in the same cycle, and a miss selects a victim and fetches the line from memory. Phase 3 uses the plainest form; the prefetcher port is added in Phase 5, and the victim and write buffers in Part 3.</figcaption>
 </figure>
 <h3 id="the-tricky-bit-what-does-a-pipeline-do-while-it-waits">The tricky bit: what does a pipeline do while it waits?<a class="heading-anchor" href="#the-tricky-bit-what-does-a-pipeline-do-while-it-waits" title="Link to this section">#</a></h3>
-<p>On an <strong>instruction miss</strong>, fetch keeps asking and sends empty slots (<strong>bubbles</strong>) down the line while instructions already inside carry on. On a <strong>data miss</strong>, <em>every</em> stage freezes, so the forwarding paths of Part 1 (shortcuts that hand a fresh result straight to the next instruction) keep their values.</p>
-<p>A store changes the line in the cache and marks it <strong>dirty</strong>: it must be written back to memory before it's thrown out, or the store is lost. A clean miss costs 12 cycles: memory's 10, plus one to start and one after the line arrives. To prove timing never changes a result, every program runs under <strong>eight memory arrangements</strong> (including a one-line cache and random memory delays) with identical commit traces.</p>
+<p>On an <strong>instruction miss</strong>, fetch keeps asking and sends empty slots (<strong>bubbles</strong>) down the pipeline, while the instructions already inside carry on. On a <strong>data miss</strong>, <em>every</em> stage holds, so that the forwarding paths of Part 1 (which pass a fresh result directly to a following instruction) keep their values.</p>
+<p>A store updates the line in the cache and marks it <strong>dirty</strong>: it must be written back to memory before it is evicted, or the store is lost. A miss whose victim is clean costs 12 cycles. By the end of this phase, every program was run under <strong>eight memory arrangements</strong>, including a one-line cache and random memory delays, and had to produce an identical commit trace in each.</p>
+<details>
+<summary>Deep dive: what happens on a miss</summary>
+<p>With the default policies (LRU replacement, write-back, write-allocate, no write buffer), a miss starts a refill. The cache:</p>
+<ol>
+<li>chooses a victim in the set: an empty way if there is one, otherwise the least recently used line;</li>
+<li>if the victim is dirty, keeps a copy and writes it back to memory first;</li>
+<li>requests the 32-byte line from memory, addressed by its first byte;</li>
+<li>installs it with its tag, valid set and dirty clear, as the most recently used line of its set.</li>
+</ol>
+<p>The waiting access then hits in the following cycle. A clean miss therefore costs memory latency + 2 cycles, 12 here: one cycle to start the miss, 10 for memory, and one after the line arrives. A dirty victim adds latency + 1, or 11 more cycles, for the write-back.</p>
+<p>A store that hits writes the cached line and sets its dirty bit; memory is updated only when that line is evicted. A store that misses brings the line in first and then writes it. In <code>array_sum</code>, 512 of the 4,608 misses (about one in nine) also write back a dirty line, so a miss costs about 13 cycles on average.</p>
+</details>
 <div class="callout callout-warn">
-<p>🐛 <strong>Gotcha: the simulator covered for the bug.</strong> The <strong>mutation check</strong> (Part 1's bug-planting tool) made the cache ignore its "this line is valid" bit, and no test noticed. Never-written storage holds <code>X</code> ("unknown") in simulation, and <code>X</code> never matches, so empty lines could never fake a hit. The cache testbench now fills the cache with plausible garbage first, like real memory cells.</p>
+<p><strong>Pitfall: the simulator concealed a bug.</strong> The <strong>mutation check</strong> (Part 1's tool that plants bugs and checks that the tests notice) made the cache ignore its "this line is valid" bit, and no test failed. In simulation, storage that has never been written holds <code>X</code> ("unknown"), and <code>X</code> never matches a tag, so an empty line could never produce a false hit. The cache testbench now fills the cache with plausible garbage before reset, as real memory cells would hold.</p>
 </div>
-<h3 id="what-we-measured">What we measured<a class="heading-anchor" href="#what-we-measured" title="Link to this section">#</a></h3>
-<p>The two caches make the machine <strong>6.0x faster</strong>. That's a <strong>geometric mean</strong> over the fifteen kernels: an average that multiplies ratios instead of adding them, so "2x faster" and "2x slower" cancel out fairly.</p>
-<p>The instruction cache does most of it: each kernel's code fits in 1 KiB, so there are at most 9 instruction misses per run. The data cache helps as much as the access pattern allows:</p>
+<h3 id="results">Results<a class="heading-anchor" href="#results" title="Link to this section">#</a></h3>
+<p>The two caches make the machine <strong>6.0x faster</strong>. This is a <strong>geometric mean</strong> over the fifteen kernels: an average that multiplies ratios instead of adding them, so that "2x faster" and "2x slower" cancel out.</p>
+<p>Most of the gain comes from the instruction cache: each kernel's code fits in 1 KiB, so there are at most 9 instruction misses per run. The data cache helps as much as each access pattern allows:</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table">
 <table>
 <thead>
@@ -151,90 +163,215 @@ offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 </tbody>
 </table>
 </div>
-<p>A lesson we kept from here on: <strong>a miss rate doesn't say what the misses cost.</strong> <code>array_sum</code> misses on a quarter of its accesses yet spends 52% of its cycles waiting.</p>
+<p>A miss rate does not say what the misses cost. <code>array_sum</code> misses on a quarter of its accesses, yet spends 52% of its cycles waiting for the data cache.</p>
 <h3 id="the-conflict-kernel-and-a-second-way">The <code>conflict</code> kernel, and a second way<a class="heading-anchor" href="#the-conflict-kernel-and-a-second-way" title="Link to this section">#</a></h3>
-<p><code>conflict</code>'s two arrays total 1 KiB, so they'd fit. But they sit exactly 4,096 bytes apart, so <code>A[i]</code> and <code>B[i]</code> always land in the same set and fight over its one slot: every read throws out the line the next read needs, and all 7,808 accesses miss. It's the A, B, A, B example of DDCA lecture 22, playing out in our own hardware.</p>
-<p>The fix: same 1 KiB, half as many sets (16), each holding two lines (<strong>ways</strong>): a <strong>2-way set-associative</strong> cache. <code>conflict</code> drops to 32 misses (one per line, the first time) and runs <strong>3.6x faster</strong>. When a full set needs room, the line used longest ago goes: <strong>LRU</strong> (least recently used).</p>
+<p><code>conflict</code>'s two arrays total 1 KiB, so they would fit. But they sit exactly 4,096 bytes apart, so <code>A[i]</code> and <code>B[i]</code> always map to the same set and compete for its single line: every read evicts the line the next read needs, and all 7,808 accesses miss. This is the classic A, B, A, B conflict pattern.</p>
+<p>The remedy keeps the same 1 KiB but uses half as many sets (16), each holding two lines (<strong>ways</strong>): a <strong>2-way set-associative</strong> cache. <code>conflict</code> drops to 32 misses (one per line, the first time it is used) and runs <strong>3.6x faster</strong>. When a full set needs room, the line used longest ago is evicted: <strong>LRU</strong> (least recently used).</p>
 <figure class="figure">
-<a class="figure-link" href="img/caches.svg"><img alt="The data cache, direct-mapped and with two ways: the share of data accesses that miss for each kernel; conflict falls from 100% to almost nothing, stride_walk stays at 100%" src="img/caches.svg" width="900" height="432" loading="lazy" decoding="async"></a>
-<figcaption>A second way rescues <code>conflict</code> and does nothing for <code>stride_walk</code>, which touches far more lines than 1 KiB can hold.</figcaption>
+<a class="figure-link" href="img/caches.svg"><img alt="The data cache, direct-mapped and with two ways: the share of data accesses that miss for each kernel; conflict falls from 100% to almost nothing, stride_walk stays at 100%" src="img/caches.svg" width="330" height="193" loading="lazy" decoding="async"></a>
+<figcaption>Share of data accesses that miss, per kernel, for a 1 KiB data cache that is direct-mapped (32 sets of one line) or 2-way set-associative (16 sets of two lines), on the in-order pipeline with a 10-cycle memory. The second way removes nearly all of <code>conflict</code>'s misses and none of <code>stride_walk</code>'s, which touches far more lines than 1 KiB can hold.</figcaption>
 </figure>
-<p>Now squint at <code>sieve</code>. With two ways it misses slightly <em>more</em>: 886 against 865. Same size, half as many sets, so some lines that used to live apart now compete. Hold that thought. It's the seed of the project's name.</p>
-<div class="callout callout-watch">
-<p>📺 <strong>Watch:</strong> DDCA lectures <strong>20b, 21, 22 and 23a</strong>; lecture 22 has the A, B, A, B example. Reading: Patterson and Hennessy chapter 5 and Harris and Harris chapter 8, on memory systems.</p>
-</div>
+<p><code>sieve</code> behaves differently: with two ways it misses slightly <em>more</em>, 886 times against 865. At the same size, two ways means half as many sets, so some lines that used to occupy different sets now compete for one. This effect returns in Part 3.</p>
 <h2 id="phase-4-branch-prediction">Phase 4: branch prediction<a class="heading-anchor" href="#phase-4-branch-prediction" title="Link to this section">#</a></h2>
-<h3 id="the-problem-guessing-before-youve-looked">The problem: guessing before you've looked<a class="heading-anchor" href="#the-problem-guessing-before-youve-looked" title="Link to this section">#</a></h3>
-<p>Fetch must pick the next <strong>pc</strong> (program counter, the address of the next instruction) in the same cycle it <em>starts</em> fetching the current one, before it knows it's a branch. It always guessed "the next one in memory", so every taken branch and jump cost two flushed cycles. <code>loop_nest</code>, three nested loops, ran at 0.67 IPC for that reason alone.</p>
-<h3 id="the-idea-the-barista-who-knows-the-regulars">The idea: the barista who knows the regulars<a class="heading-anchor" href="#the-idea-the-barista-who-knows-the-regulars" title="Link to this section">#</a></h3>
-<p>When the flat-white regular walks in, a good barista already has the milk steaming. If today they order tea, the flat white goes in the bin: a wrong guess costs time, never the wrong drink.</p>
-<p>A <strong>branch predictor</strong> does this from the pc alone ("who just walked in"). Cache-22's is a <strong>branch target buffer (BTB)</strong>: a 64-entry table indexed by the pc, where each entry holds a tag, the address the branch went to last time, and a small counter saying whether it's usually taken. If the pc matches an entry whose counter says "taken", fetch continues at the stored target.</p>
+<h3 id="the-problem-choosing-the-next-pc-before-decoding">The problem: choosing the next pc before decoding<a class="heading-anchor" href="#the-problem-choosing-the-next-pc-before-decoding" title="Link to this section">#</a></h3>
+<p>Fetch must choose the next <strong>pc</strong> (program counter, the address of the next instruction) in the same cycle it <em>starts</em> fetching the current one, before it knows whether that instruction is a branch. The pipeline always chose the next instruction in memory, so every taken branch and jump cost two flushed cycles. <code>loop_nest</code>, three nested loops, ran at 0.67 IPC, and a third of its cycles were lost to these flushes.</p>
+<h3 id="the-idea-predict-from-the-pc">The idea: predict from the pc<a class="heading-anchor" href="#the-idea-predict-from-the-pc" title="Link to this section">#</a></h3>
+<p>A good barista starts the usual order as soon as a regular walks in. If the customer orders something else today, the drink is discarded: a wrong guess costs time, never the wrong drink.</p>
+<p>A <strong>branch predictor</strong> works from the pc alone. Cache-22's is a <strong>branch target buffer (BTB)</strong>: a 64-entry table indexed by the pc, where each entry holds a tag, the address the instruction went to last time, and a small counter recording whether it is usually taken. If the pc matches an entry whose counter says "taken", fetch continues at the stored target.</p>
 <figure class="figure">
-<a class="figure-link" href="img/predictor.svg"><img alt="The branch predictor: a 64-entry table indexed by low pc bits, each entry holding valid, tag, target and a 2-bit counter; the counter's four states from strongly not taken to strongly taken" src="img/predictor.svg" width="980" height="445" loading="lazy" decoding="async"></a>
-<figcaption>The branch target buffer and its 2-bit counter. A wrong answer costs cycles, never correctness.</figcaption>
+<a class="figure-link" href="img/predictor.svg"><img alt="The branch predictor: a 64-entry table indexed by low pc bits, each entry holding valid, tag, target and a 2-bit counter; the counter's four states from strongly not taken to strongly taken" src="img/predictor.svg" width="670" height="282" loading="lazy" decoding="async"></a>
+<figcaption>The branch target buffer: 64 entries indexed by low-order pc bits, each holding a valid bit, a tag, a target address and a 2-bit counter, together with the four states of the counter, from strongly not taken (0) to strongly taken (3).</figcaption>
 </figure>
 <h3 id="why-two-bits-not-one">Why two bits, not one<a class="heading-anchor" href="#why-two-bits-not-one" title="Link to this section">#</a></h3>
-<p>The counter counts up when the branch is taken and down when it isn't, stopping at 0 and 3, and predicts "taken" at 2 or 3. Why not just remember the last outcome (one bit)? Loops. A loop branch is taken many times, then not taken once at the exit. One bit flips at the exit, so it's wrong there <em>and</em> on the first iteration of the next run. Two bits only slip from 3 to 2, so the next run starts right: one miss per run instead of two, the (N-2)/N against (N-1)/N argument of DDCA lecture 15b.</p>
-<h3 id="the-tricky-bit-the-table-can-be-wrong-about-anything">The tricky bit: the table can be wrong about <em>anything</em><a class="heading-anchor" href="#the-tricky-bit-the-table-can-be-wrong-about-anything" title="Link to this section">#</a></h3>
-<p>Two instructions can share an entry, so the BTB might claim an ordinary <code>add</code> is a taken branch. So for <em>every</em> instruction, EX computes the real next pc and compares it with the one fetch followed. One comparison catches a wrong direction, a wrong target and a branch that was never there, and a mismatch flushes the wrong path as in Part 1. The in-order core also <strong>trains</strong> the table in EX, with what really happened.</p>
-<p>A "garbage mode" feeds in nonsense predictions, and the trace must not change. The catch: recovery hides every mistake, so a <em>bad</em> predictor passes every program, just slower. It gets its own testbench. (Bugs that never change a result star in <a href="../cache-22-part-3/">Part 3</a>.)</p>
-<h3 id="what-we-measured_1">What we measured<a class="heading-anchor" href="#what-we-measured_1" title="Link to this section">#</a></h3>
+<p>The counter counts up when the branch is taken and down when it is not, saturating at 0 and 3, and predicts "taken" at 2 or 3. Remembering only the last outcome (one bit) handles loops poorly. A loop branch is taken many times, then not taken once at the exit. A single bit flips at the exit, so the prediction is wrong there <em>and</em> on the first iteration of the next run of the loop. Two bits only move from 3 to 2 at the exit, so the next run starts correctly predicted: one misprediction per run instead of two. For a loop of N iterations, that is the textbook accuracy of (N-1)/N against (N-2)/N.</p>
+<details>
+<summary>Deep dive: a BTB entry, its index and its counter</summary>
+<p>Instructions are four bytes long, so the two lowest pc bits are always zero. The entry is selected by the next six bits, pc[7:2], and the bits above them, pc[63:8], are stored as the tag:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th style="text-align: right;">Width</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>valid</td>
+<td style="text-align: right;">1 bit</td>
+<td>the entry is in use</td>
+</tr>
+<tr>
+<td>tag</td>
+<td style="text-align: right;">56 bits</td>
+<td>distinguishes pcs that share an entry</td>
+</tr>
+<tr>
+<td>target</td>
+<td style="text-align: right;">64 bits</td>
+<td>where the instruction went the last time it was taken</td>
+</tr>
+<tr>
+<td>counter</td>
+<td style="text-align: right;">2 bits</td>
+<td>predicts taken at 2 or 3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Training uses the real outcome. A taken instruction that matches its entry counts up and refreshes the target. A taken instruction that does not match takes the entry over, with the counter at 3. A not-taken instruction that matches counts down; one that does not match changes nothing, so a branch that is never taken never occupies an entry.</p>
+<p>A new entry starts at 3. The textbook counter starts at "weakly taken" (2), and an entry here is created by a taken outcome, so 2 plus that outcome gives 3. Starting at 2 instead would make an alternating branch bounce between 2 and 1 and be mispredicted every time, rather than half the time.</p>
+</details>
+<h3 id="the-tricky-bit-the-table-can-be-wrong-in-any-way">The tricky bit: the table can be wrong in any way<a class="heading-anchor" href="#the-tricky-bit-the-table-can-be-wrong-in-any-way" title="Link to this section">#</a></h3>
+<p>An entry can go stale, and in test configurations with shortened tags two instructions can share one, so the table may claim that an ordinary <code>add</code> is a taken branch. For <em>every</em> instruction, therefore, EX computes the real next pc and compares it with the one fetch followed. That single comparison catches a wrong direction, a wrong target and a branch that was never there, and a mismatch flushes the wrong path as in Part 1. The in-order core also <strong>trains</strong> the table in EX, with what really happened.</p>
+<p>In a test mode that replaces a quarter of all predictions with nonsense, the commit trace must not change. Because recovery hides every wrong prediction, a poor predictor would still pass every program, only more slowly, so the predictor's policy is checked by its own testbench.</p>
+<h3 id="results_1">Results<a class="heading-anchor" href="#results_1" title="Link to this section">#</a></h3>
 <figure class="figure">
-<a class="figure-link" href="img/branch.svg"><img alt="Wrong guesses per 1,000 instructions for each kernel, with no predictor, a 1-bit last-outcome predictor and 2-bit counters" src="img/branch.svg" width="900" height="435" loading="lazy" decoding="async"></a>
-<figcaption>How often fetch goes the wrong way. Each wrong guess costs two cycles.</figcaption>
+<a class="figure-link" href="img/branch.svg"><img alt="Wrong guesses per 1,000 instructions for each kernel, with no predictor, a 1-bit last-outcome predictor and 2-bit counters" src="img/branch.svg" width="330" height="193" loading="lazy" decoding="async"></a>
+<figcaption>Mispredictions per 1,000 instructions on the kernels with the most control flow, for three configurations of the in-order pipeline with a 2-way data cache and a 10-cycle memory: no predictor, a 64-entry BTB that predicts the last outcome (1 bit), and the same BTB with 2-bit counters. Each misprediction costs two cycles.</figcaption>
 </figure>
 <ul>
-<li><strong>Loops are nearly solved.</strong> <code>loop_nest</code> falls from <strong>4,607</strong> wrong guesses to <strong>160</strong>, and from 0.67 to 0.98 IPC. The 160 are exactly the loop exits (144 inner runs, 12 middle, one outer) and three first encounters. A 1-bit counter has <strong>314</strong>, almost exactly twice as many. Theory, meet measurement.</li>
-<li><strong>Alternation is not.</strong> <code>branch_alt</code> has a branch that flips between taken and not taken, 2,500 times. The 1-bit predictor gets every flip wrong (2,501 wrong guesses in the kernel); the 2-bit counter, half of them (1,252). Learning the pattern needs a predictor with history, left out of scope on purpose.</li>
-<li><strong>Jumps.</strong> <code>calls</code> got all 9,601 jumps wrong before; the BTB leaves 1,611, nearly all returns from a function with two callers. IPC goes from 0.50 to 0.84.</li>
-<li><strong>Memory-bound kernels barely notice.</strong> <code>array_sum</code> moves from 0.40 to just 0.43 IPC: its time goes to cache misses.</li>
+<li><strong>Loop branches.</strong> <code>loop_nest</code> falls from <strong>4,607</strong> mispredictions to <strong>160</strong>, and its IPC rises from 0.67 to 0.98. The 160 are the loop exits (144 runs of the inner loop, 12 of the middle loop and one of the outer loop) plus three first encounters. The 1-bit predictor mispredicts <strong>314</strong> times, almost exactly twice as often, as the argument above predicts.</li>
+<li><strong>Alternating branches.</strong> <code>branch_alt</code> contains a branch that alternates between taken and not taken, 2,500 times. The 1-bit predictor mispredicts it every time (2,501 mispredictions in the kernel, 50.0% of its branches). The 2-bit counter mispredicts it about half the time (1,252 in the kernel, 25.0% of its branches). Learning the pattern requires a predictor that records history, which was left out of scope deliberately.</li>
+<li><strong>Jumps.</strong> Without a predictor, <code>calls</code> mispredicts all 9,601 of its jumps. The BTB leaves 1,611, almost all of them returns from the one function that is called from two places, whose return address alternates. IPC goes from 0.50 to 0.84.</li>
+<li><strong>Memory-bound kernels.</strong> <code>array_sum</code> improves only from 0.40 to 0.43 IPC, because its time goes to cache misses.</li>
 </ul>
-<div class="callout callout-watch">
-<p>📺 <strong>Watch:</strong> DDCA lecture <strong>15b</strong>: the BTB, the 2-bit counter and the loop argument above. Reading: the branch prediction material in Patterson and Hennessy chapter 4 and Harris and Harris chapter 7.</p>
-</div>
 <h2 id="phase-5-prefetching">Phase 5: prefetching<a class="heading-anchor" href="#phase-5-prefetching" title="Link to this section">#</a></h2>
-<h3 id="the-idea-put-the-next-tray-out-early">The idea: put the next tray out early<a class="heading-anchor" href="#the-idea-put-the-next-tray-out-early" title="Link to this section">#</a></h3>
-<p><code>array_sum</code> misses once per line, in order, for its whole run, in a pattern so regular you could set your watch by it. Our barista, watching a customer work through the pastry case left to right, puts the next tray out <em>before</em> they get there. That's <strong>prefetching</strong>: fetching a line before the program asks. Two versions were built:</p>
+<h3 id="the-idea-fetch-the-next-line-before-it-is-asked-for">The idea: fetch the next line before it is asked for<a class="heading-anchor" href="#the-idea-fetch-the-next-line-before-it-is-asked-for" title="Link to this section">#</a></h3>
+<p><code>array_sum</code> misses once per line, in order, for its whole run. A pattern this regular can be anticipated. <strong>Prefetching</strong> fetches a line before the program asks for it. Two prefetchers were built:</p>
 <ul>
-<li><strong>Next-line:</strong> whenever line L is used, ask for line L + 1.</li>
-<li><strong>Stride:</strong> a small table, indexed by the pc of each load or store, remembers that instruction's last address and the step since the one before (the <strong>stride</strong>). Once the same stride has repeated twice, it asks <strong>four strides ahead</strong>. A 2-bit confidence counter keeps it quiet until the pattern is real.</li>
+<li><strong>Next-line:</strong> whenever line L is used, request line L + 1.</li>
+<li><strong>Stride:</strong> a small table, indexed by the pc of each load or store, records that instruction's last address and the step between its last two addresses (the <strong>stride</strong>). Once the same stride has repeated twice, it requests the address <strong>four strides ahead</strong>. A 2-bit confidence counter keeps it silent until the pattern is established.</li>
 </ul>
-<p>The prefetcher only <em>proposes</em>; the cache decides, so a prefetch can never change a result. But only one line can be on its way per cache, so a real miss can get stuck behind a useless prefetch. Remember that one.</p>
-<h3 id="how-do-you-grade-a-guess">How do you grade a guess?<a class="heading-anchor" href="#how-do-you-grade-a-guess" title="Link to this section">#</a></h3>
-<p>DDCA lecture 23c gives three measures, and the café makes them easy:</p>
+<p>The prefetcher only <em>proposes</em> lines; the cache decides whether and when to fetch them, so a prefetch can never change a result. However, only one line can be in transit per cache, so a real miss can be delayed behind a useless prefetch. This matters in the results below. In the measurements, the stride configuration keeps next-line prefetching for instructions and uses the stride prefetcher for data.</p>
+<details>
+<summary>Deep dive: the stride prefetcher's table</summary>
+<p>Each cache has its own prefetcher. The stride table has 16 entries, selected by pc[5:2] of the load or store and tagged with its full pc:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pc</td>
+<td>the instruction that owns the entry</td>
+</tr>
+<tr>
+<td>last address</td>
+<td>the address it used last time</td>
+</tr>
+<tr>
+<td>stride</td>
+<td>the step it has settled on</td>
+</tr>
+<tr>
+<td>confidence</td>
+<td>2 bits, 0 to 3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>On each access by that instruction, the difference from the last address is compared with the stored stride. A match raises the confidence, up to 3. A mismatch lowers it, and the new difference is adopted as the stride only once the confidence is already 0. A matching access proposes address + 4 × stride if the confidence is now 2 or more and the stride is not zero.</p>
+<p>Each load in the <code>array_sum</code> loop advances by 32 bytes, so its first proposal comes on its fourth access (entry created, stride adopted, then two matches) and asks for the line four lines ahead. At the end of a pass, the jump back to the start of the array lowers the confidence by one but does not stop the proposals.</p>
+</details>
+<h3 id="how-a-prefetcher-is-graded">How a prefetcher is graded<a class="heading-anchor" href="#how-a-prefetcher-is-graded" title="Link to this section">#</a></h3>
+<p>Three measures describe a prefetcher:</p>
 <ul>
-<li><strong>Accuracy:</strong> of the pastries put out early, how many got eaten?</li>
-<li><strong>Coverage:</strong> of all the times someone wanted a pastry, how often was one already out?</li>
-<li><strong>Timeliness:</strong> of the ones eaten, how many were out <em>before</em> the customer reached the counter, not still in the oven?</li>
+<li><strong>Accuracy:</strong> of the lines prefetched, how many were used.</li>
+<li><strong>Coverage:</strong> of the misses the program would have had, how many the prefetcher removed.</li>
+<li><strong>Timeliness:</strong> of the prefetched lines that were used, how many arrived before they were needed.</li>
 </ul>
-<h3 id="what-we-measured_2">What we measured<a class="heading-anchor" href="#what-we-measured_2" title="Link to this section">#</a></h3>
+<details>
+<summary>Deep dive: accuracy, coverage and timeliness, precisely</summary>
+<p>A prefetched line carries a mark until its first use, which is enough to count all three:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accuracy</td>
+<td>prefetched lines later used / prefetches issued</td>
+</tr>
+<tr>
+<td>Coverage</td>
+<td>prefetched lines used / (prefetched lines used + remaining misses)</td>
+</tr>
+<tr>
+<td>Timeliness</td>
+<td>used prefetches that arrived before they were needed / all used prefetches</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A prefetched line that the processor asks for while it is still in transit counts as accurate and as covering a miss, but not as timely. <code>array_sum</code> shows how the three separate:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Prefetcher</th>
+<th style="text-align: right;">Issued</th>
+<th style="text-align: right;">Remaining misses</th>
+<th style="text-align: right;">Accuracy</th>
+<th style="text-align: right;">Coverage</th>
+<th style="text-align: right;">Timely</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>next-line</td>
+<td style="text-align: right;">4,608</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">99.8%</td>
+<td style="text-align: right;">99.8%</td>
+<td style="text-align: right;">0.0%</td>
+</tr>
+<tr>
+<td>stride, four ahead</td>
+<td style="text-align: right;">3,945</td>
+<td style="text-align: right;">697</td>
+<td style="text-align: right;">99.1%</td>
+<td style="text-align: right;">84.9%</td>
+<td style="text-align: right;">100.0%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+<h3 id="results_2">Results<a class="heading-anchor" href="#results_2" title="Link to this section">#</a></h3>
 <figure class="figure">
-<a class="figure-link" href="img/prefetch.svg"><img alt="Cycles relative to no prefetching, for next-line and stride prefetchers, on the kernels that change by more than 3%" src="img/prefetch.svg" width="940" height="435" loading="lazy" decoding="async"></a>
-<figcaption>A gain where the pattern is learnable, a loss where it isn't. Below 1.00 is faster.</figcaption>
+<a class="figure-link" href="img/prefetch.svg"><img alt="Cycles relative to no prefetching, for next-line and stride prefetchers, on the kernels that change by more than 3%" src="img/prefetch.svg" width="330" height="193" loading="lazy" decoding="async"></a>
+<figcaption>Cycles with a next-line prefetcher and with a stride prefetcher for data, relative to the same machine without prefetching (in-order pipeline, 2-way data cache, 2-bit predictor, 10-cycle memory), for the kernels whose cycle count changes by more than 3%. Values below 1.00 are faster.</figcaption>
 </figure>
 <ul>
-<li><strong>Accurate is not the same as on time.</strong> With next-line prefetching, <code>array_sum</code> drops from <strong>4,608</strong> data misses to <strong>9</strong>. Those prefetches are <strong>99.8% accurate</strong> and <strong>0% timely</strong>: the loop uses up a line about every 11 cycles and a line takes 12 to arrive, so a prefetch one line ahead is <em>always</em> still in the oven. It helps anyway (a short wait beats twelve cycles), and the stride prefetcher, asking four lines ahead, is 100% timely. <code>array_sum</code> goes from <strong>0.43 to 0.74 IPC</strong>.</li>
-<li><strong>A wrong prefetcher is worse than none.</strong> <code>stride_walk</code> reads one doubleword every 64 bytes, so the next line is never wanted. Next-line fetches it anyway, 7,680 times at 0% accuracy, and the kernel gets <strong>46% slower</strong>: every real miss queues behind a useless fetch. The stride prefetcher learns the 64-byte step and goes from 0.23 to 0.31 IPC.</li>
-<li><strong>No pattern, no prefetch.</strong> On <code>list_walk</code> each next address is stored <em>in</em> the data. Next-line is 7% accurate and costs 17%; the stride prefetcher issues nothing and costs nothing.</li>
+<li><strong>Accuracy is not timeliness.</strong> With next-line prefetching, <code>array_sum</code> drops from <strong>4,608</strong> data misses to <strong>9</strong>. Its prefetches are <strong>99.8% accurate</strong> and <strong>0% timely</strong>: the loop consumes a line about every 11 cycles and a line takes 12 cycles to arrive, so a prefetch issued one line ahead is always still in transit when it is needed. It helps nonetheless, since a partial wait is shorter than a full miss. The stride prefetcher, asking four lines ahead, is 100% timely, and <code>array_sum</code> goes from <strong>0.43 to 0.74 IPC</strong>.</li>
+<li><strong>A wrong prefetcher is worse than none.</strong> <code>stride_walk</code> reads one doubleword every 64 bytes, so the next line is never wanted. The next-line prefetcher fetches it anyway, 7,680 times at 0% accuracy, and the kernel becomes <strong>46% slower</strong>, because every real miss waits behind a useless fetch. The stride prefetcher learns the 64-byte step and takes the kernel from 0.23 to 0.31 IPC.</li>
+<li><strong>Without a pattern, there is nothing to prefetch.</strong> On <code>list_walk</code> each next address is stored <em>in</em> the data. The next-line prefetcher is 7% accurate and costs 17%; the stride prefetcher finds no repeating stride, issues nothing and costs nothing.</li>
 </ul>
-<p>Being right is only half the job. The other half is being right <em>in time</em>.</p>
-<p>One kind of waiting is left in plain view: in <code>miss_indep</code>, each iteration has one load that misses and eight instructions that don't depend on it, and the pipeline stops dead for every miss anyway.</p>
-<div class="callout callout-watch">
-<p>📺 <strong>Watch:</strong> DDCA lectures <strong>23c</strong> and <strong>25a</strong>, on prefetching; 23c defines accuracy, coverage and timeliness exactly as measured here.</p>
-</div>
+<p>Accuracy alone is therefore not enough: a prefetch must also be issued early enough to cover the memory latency.</p>
+<p>One kind of waiting remains. In <code>miss_indep</code>, each iteration has one load that misses and eight instructions that do not depend on it, and the in-order pipeline still stalls on every miss.</p>
 <h2 id="phase-6-out-of-order-execution">Phase 6: out-of-order execution<a class="heading-anchor" href="#phase-6-out-of-order-execution" title="Link to this section">#</a></h2>
-<h3 id="the-problem-one-slow-customer-holds-up-the-queue">The problem: one slow customer holds up the queue<a class="heading-anchor" href="#the-problem-one-slow-customer-holds-up-the-queue" title="Link to this section">#</a></h3>
-<p>The pipeline executes strictly in fetch order: when one instruction waits, everything behind it waits, <em>even work that doesn't depend on it</em>. Here's the heart of <code>miss_indep</code>:</p>
+<h3 id="the-problem-one-waiting-instruction-holds-up-the-rest">The problem: one waiting instruction holds up the rest<a class="heading-anchor" href="#the-problem-one-waiting-instruction-holds-up-the-rest" title="Link to this section">#</a></h3>
+<p>The pipeline executes strictly in fetch order: when one instruction waits, everything behind it waits, <em>including work that does not depend on it</em>. This is the core of <code>miss_indep</code>:</p>
 <pre data-lang="text"><code class="language-text">ld   t1, 0(t0)        # likely cache miss
 add  s1, s1, t1       # the only user of the loaded value
-addi a0, a0, 3        # 8 instructions that don't care about the load
+addi a0, a0, 3        # 8 instructions that don't depend on the load
 addi a1, a1, 5
 xori a2, a2, 0x55
 ...
 </code></pre>
-<p>The pipeline reaches the <code>add</code> and freezes. The eight instructions behind it could have run. They don't.</p>
-<h3 id="enter-the-hero-of-our-story-the-reorder-buffer">Enter the hero of our story: the reorder buffer<a class="heading-anchor" href="#enter-the-hero-of-our-story-the-reorder-buffer" title="Link to this section">#</a></h3>
-<p>The fix separates three questions the pipeline answers all at once. In what order do instructions <em>enter</em>? Program order. In what order do they <em>compute</em>? Whenever their inputs are ready. In what order do results become <em>official</em>? Program order again. Picture a restaurant kitchen:</p>
+<p>The pipeline reaches the <code>add</code> and stalls. The eight instructions behind it could execute, but do not.</p>
+<h3 id="the-idea-tomasulos-algorithm-with-a-reorder-buffer">The idea: Tomasulo's algorithm with a reorder buffer<a class="heading-anchor" href="#the-idea-tomasulos-algorithm-with-a-reorder-buffer" title="Link to this section">#</a></h3>
+<p>The solution separates three questions that the pipeline answers together. In what order do instructions <em>enter</em>? Program order. In what order do they <em>compute</em>? Whenever their inputs are ready. In what order do their results become <em>architecturally visible</em>? Program order again. A restaurant kitchen is a useful analogy:</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table">
 <table>
 <thead>
@@ -246,18 +383,18 @@ xori a2, a2, 0x55
 <tbody>
 <tr>
 <td>The waiter takes orders in arrival order and gives each a numbered ticket.</td>
-<td><strong>Dispatch</strong>: instructions enter in program order, each getting the next entry in the <strong>reorder buffer (ROB)</strong>. The entry's number is its <strong>tag</strong>.</td>
+<td><strong>Dispatch</strong>: instructions enter in program order, each receiving the next entry in the <strong>reorder buffer (ROB)</strong>. The entry's number is its <strong>tag</strong>.</td>
 </tr>
 <tr>
-<td>A dish waiting on another cook's sauce sits on the rail with a note: "waiting for ticket 5".</td>
-<td>A <strong>reservation station (RS)</strong> holds an instruction whose missing operand is a tag instead of a value.</td>
+<td>A dish that needs another cook's sauce waits on the rail with a note: "waiting for ticket 5".</td>
+<td>A <strong>reservation station (RS)</strong> holds an instruction whose missing operand is recorded as a tag instead of a value.</td>
 </tr>
 <tr>
-<td>Cooks make whatever dish has all its ingredients, oldest ticket first.</td>
+<td>Cooks prepare whichever dish has all its ingredients, oldest ticket first.</td>
 <td><strong>Execute</strong> out of order: the oldest <em>ready</em> station goes to the ALU.</td>
 </tr>
 <tr>
-<td>Finished food goes on the pass and the ticket number is called. Anyone waiting for ticket 5 grabs it.</td>
+<td>Finished food goes on the pass and its ticket number is called; anyone waiting for ticket 5 takes it.</td>
 <td>The <strong>common data bus (CDB)</strong> broadcasts each result with its tag. Waiting operands compare tags and capture the value.</td>
 </tr>
 <tr>
@@ -267,89 +404,191 @@ xori a2, a2, 0x55
 </tbody>
 </table>
 </div>
-<p>That's <strong>Tomasulo's algorithm with a reorder buffer</strong>, from DDCA lectures 13 to 15. The ROB is the hero because it lets the middle be chaos while the outside world, and the commit trace, sees a perfectly orderly program.</p>
+<p>This is <strong>Tomasulo's algorithm with a reorder buffer</strong>. The reorder buffer is what makes it safe: execution can proceed in any order, while the architectural state, and the commit trace, change strictly in program order.</p>
 <figure class="figure">
-<a class="figure-link" href="img/core_ooo.svg"><img alt="The out-of-order core: fetch and rename in program order, reservation stations and a load/store queue executing out of order, results broadcast on the common data bus, and the reorder buffer retiring in program order" src="img/core_ooo.svg" width="980" height="449" loading="lazy" decoding="async"></a>
-<figcaption>In program order, out of order, in program order again. (Drawn in its two-wide form from Phase 7.)</figcaption>
+<a class="figure-link" href="img/core_ooo.svg"><img alt="The out-of-order core: fetch and rename in program order, reservation stations and a load/store queue executing out of order, results broadcast on the common data bus, and the reorder buffer retiring in program order" src="img/core_ooo.svg" width="670" height="312" loading="lazy" decoding="async"></a>
+<figcaption>Block diagram of the out-of-order core. Fetch, decode and rename proceed in program order; the reservation stations and the load/store queue issue out of order; results are broadcast on the common data bus; and the reorder buffer retires in program order. The figure shows the two-wide form of Phase 7.</figcaption>
 </figure>
-<h3 id="renaming-a-register-name-is-just-a-label">Renaming: a register name is just a label<a class="heading-anchor" href="#renaming-a-register-name-is-just-a-label" title="Link to this section">#</a></h3>
-<p>On entry, each source register is looked up in the <strong>register alias table (RAT)</strong>: either its value is already official, or the RAT names the tag that will produce it. Then the RAT is updated to say "the newest version of my destination comes from <em>my</em> tag".</p>
-<p>Say <code>add a0, a1, a2</code> gets ROB entry 5, so the RAT says "a0 comes from tag 5". Then <code>sub a3, a0, a4</code> arrives and waits for tag 5. Then <code>li a0, 7</code> arrives and repoints the RAT at its own tag. Even if <code>li</code> finishes first, <code>sub</code> can't get confused: it's waiting for <em>tag 5</em>, not "whatever is in a0". The false dependences from reusing a register name disappear; only the true ones remain.</p>
+<h3 id="renaming-a-register-name-is-only-a-label">Renaming: a register name is only a label<a class="heading-anchor" href="#renaming-a-register-name-is-only-a-label" title="Link to this section">#</a></h3>
+<p>At dispatch, each source register is looked up in the <strong>register alias table (RAT)</strong>: either its value is already architectural, or the RAT names the tag that will produce it. The RAT is then updated to record that the newest version of the destination register comes from <em>this</em> instruction's tag.</p>
+<p>Suppose <code>add a0, a1, a2</code> receives ROB entry 5, so the RAT records "a0 comes from tag 5". Then <code>sub a3, a0, a4</code> arrives and waits for tag 5. Then <code>li a0, 7</code> arrives and points the RAT at its own tag. Even if <code>li</code> finishes first, <code>sub</code> is unaffected: it waits for <em>tag 5</em>, not for "whatever is in a0". The false dependences created by reusing a register name disappear, and only the true ones remain.</p>
 <figure class="figure">
-<a class="figure-link" href="img/ooo_life.svg"><img alt="The life of an instruction: dispatch, wait, execute, complete and retire, followed through an example where add a0 is in ROB entry 5 and sub reads a0 by waiting for tag 5 on the bus" src="img/ooo_life.svg" width="980" height="439" loading="lazy" decoding="async"></a>
-<figcaption>One number, the tag, links a producer to its consumers. Nothing is searched for by register name.</figcaption>
+<a class="figure-link" href="img/ooo_life.svg"><img alt="The life of an instruction: dispatch, wait, execute, complete and retire, followed through an example where add a0 is in ROB entry 5 and sub reads a0 by waiting for tag 5 on the bus" src="img/ooo_life.svg" width="670" height="222" loading="lazy" decoding="async"></a>
+<figcaption>The life of one instruction through dispatch, wait, execute, complete and retire, for the example in the text: <code>add a0</code> occupies ROB entry 5, and <code>sub</code> obtains <code>a0</code> by matching tag 5 on the common data bus.</figcaption>
 </figure>
-<h3 id="the-tricky-bit-memory-cant-be-renamed">The tricky bit: memory can't be renamed<a class="heading-anchor" href="#the-tricky-bit-memory-cant-be-renamed" title="Link to this section">#</a></h3>
-<p>A store's memory address is only known once it's computed, so loads and stores follow a stricter rule (DDCA lecture 15c):</p>
+<details>
+<summary>Deep dive: what the ROB, RAT and reservation stations hold</summary>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Per entry</th>
+<th style="text-align: right;">Entries (16-entry core / 32-entry core)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ROB</td>
+<td>pc, instruction, result, done flag, exception and its cause, whether it writes a register or is a load, store or system instruction, the real next pc and a mispredicted flag</td>
+<td style="text-align: right;">16 / 32</td>
+</tr>
+<tr>
+<td>RAT</td>
+<td>per architectural register: a busy bit and the tag of its newest producer</td>
+<td style="text-align: right;">32 / 32</td>
+</tr>
+<tr>
+<td>Reservation station</td>
+<td>operation, each operand's value or the tag it waits for, immediate, pc, predicted next pc, and its own tag</td>
+<td style="text-align: right;">8 / 16</td>
+</tr>
+<tr>
+<td>Load/store queue</td>
+<td>load or store, base and data (each a value or a tag), computed address, access size, its own tag</td>
+<td style="text-align: right;">8 / 16</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A tag is a ROB index: 4 bits with 16 entries. Each cycle, the result on the common data bus is announced with its tag; every waiting operand compares that tag with its own and captures the value on a match. The ALU's result is on the bus in the cycle it executes, so a dependent instruction can execute in the next cycle. Dispatch also checks the bus, so an operand announced in the same cycle is not missed. At width 1 there is one bus, and a completing load has priority over the ALU.</p>
+</details>
+<h3 id="loads-and-stores-memory-cannot-be-renamed">Loads and stores: memory cannot be renamed<a class="heading-anchor" href="#loads-and-stores-memory-cannot-be-renamed" title="Link to this section">#</a></h3>
+<p>A store's memory address is known only once it has been computed, so loads and stores follow a stricter rule:</p>
 <ul>
 <li>A <strong>store</strong> writes memory only when it retires, so a store on a wrong path costs nothing to undo.</li>
 <li>A <strong>load</strong> may read the cache only once the address of <strong>every older store</strong> is known and none of them overlaps the bytes it reads. If one overlaps, the load waits until that store has retired, then reads the cache.</li>
 </ul>
-<p>There's no shortcut handing a waiting store's value straight to the load (no store-to-load forwarding). It's the cautious end of the lecture's options: some loads wait longer than needed, and no load ever has to be redone.</p>
-<h3 id="recovery-happens-at-the-head">Recovery happens at the head<a class="heading-anchor" href="#recovery-happens-at-the-head" title="Link to this section">#</a></h3>
-<p>Only the instruction at the ROB head can change registers or memory, and only as it retires. So exceptions are precise almost for free: a fault is noted in the ROB entry, and when it reaches the head everything younger is thrown away, with nothing to undo. Wrong branch guesses take the same path, repaired when the branch <em>retires</em> rather than when it executes: simple and safe, at a price. The predictor is now trained at retirement too (the in-order core trained it in EX), so it only learns from instructions that really ran.</p>
-<p>Same commit trace, so every existing test applied from day one, plus a two-entry ROB (everything full, nearly always) and 10,000 more random programs (17.5 million instructions).</p>
-<div class="callout callout-warn">
-<p>🐛 <strong>Gotcha: the test that tested nothing.</strong> A planted bug let a load overtake an older store whose address wasn't known yet, and nothing failed, although a directed test checked exactly that. It made the store's address "late" with a chain of additions, but on this core such a chain keeps pace with everything behind it. Only a cache miss makes a value late here, and checks built on one caught the bug.</p>
-</div>
-<h3 id="what-we-measured-the-honest-result">What we measured: the honest result<a class="heading-anchor" href="#what-we-measured-the-honest-result" title="Link to this section">#</a></h3>
-<p>Same caches, predictor and prefetchers; only the core changes. Result: <strong>1.03x faster</strong> on average (geometric mean over the fifteen kernels, from the in-order machine to the 32-entry out-of-order core). Three percent, after all that machinery.</p>
-<p>The biggest lesson of this part: the core still takes in <strong>one</strong> instruction per cycle and retires <strong>one</strong>, so it can never beat 1.00 IPC, and the pipeline already gets close whenever nothing stalls it. <strong>Out-of-order execution removes waiting. It doesn't remove work.</strong></p>
+<p>There is no store-to-load forwarding: a waiting store's value is never passed directly to a load. This is the conservative end of the design space: some loads wait longer than necessary, and no load ever has to be re-executed.</p>
+<details>
+<summary>Deep dive: when a load may read the cache</summary>
+<p>The load/store queue holds loads and stores in program order. Before a load accesses the cache, every older store in the queue is checked. An older store blocks the load if:</p>
 <ul>
-<li><strong>Where there's waiting to work around, it shines.</strong> With the 16-entry ROB, <code>miss_indep</code> needs <strong>26% fewer cycles</strong> (51,836 down to 38,242; IPC 0.59 to 0.79). <code>list_walk</code> gains 22%.</li>
-<li><strong>Where there isn't, nothing changes.</strong> Eight of the fifteen kernels are within 1%.</li>
-<li><strong>Late repairs cost.</strong> <code>branch_alt</code> and <code>calls</code> are 6% slower: one extra cycle per wrong guess, 1,252 extra cycles for 1,253 wrong guesses in <code>branch_alt</code>.</li>
-<li><strong>Bigger isn't automatically better.</strong> With 32 entries, <code>array_sum</code> is 12% <em>slower</em> than with 16: its loads run further ahead and fight the prefetcher for the single line the cache can have on its way.</li>
+<li>its address has not been computed yet, or</li>
+<li>the byte ranges overlap: store address &lt; load address + load size, and load address &lt; store address + store size.</li>
 </ul>
-<p>The cliffhanger: <code>ilp_chains</code> and <code>dep_chain</code> are twins with the same instructions, arranged as four independent chains of arithmetic or as one long chain. On this core they take the same time to within 25 cycles. The core can <em>see</em> four things to do at once, but it has one ALU and one instruction in and out per cycle.</p>
-<div class="callout callout-watch">
-<p>📺 <strong>Watch:</strong> DDCA lectures <strong>13</strong> (precise exceptions and the reorder buffer), <strong>14</strong> (out-of-order execution, Tomasulo's algorithm) and <strong>15c</strong> (memory dependences between loads and stores). Reading: the end of Patterson and Hennessy chapter 4 and of Harris and Harris chapter 7.</p>
+<p>For example, an <code>sd</code> to <code>0x100</code> writes bytes <code>0x100</code> to <code>0x107</code>, so a later <code>lw</code> from <code>0x104</code> must wait, while an <code>lw</code> from <code>0x108</code> may proceed. A load blocked by an unknown address waits until that address is computed and is then checked again; a load blocked by an overlap waits until the store has retired and written the cache, then reads the cache normally. A load's value, and whether it faults, therefore always come from the memory system, never from a value held in the queue. Stores write the cache only at retirement, one per cycle, from the ROB head.</p>
+</details>
+<h3 id="recovery-happens-at-the-head">Recovery happens at the head<a class="heading-anchor" href="#recovery-happens-at-the-head" title="Link to this section">#</a></h3>
+<p>Only the instruction at the ROB head can change registers or memory, and only as it retires. Exceptions are therefore precise with very little extra logic: a fault is recorded in the ROB entry, and when that entry reaches the head, everything younger is discarded, with nothing to undo. Mispredicted branches use the same mechanism and are repaired when the branch <em>retires</em> rather than when it executes, which is simple and safe but costs cycles. The out-of-order core trains the branch predictor at retirement (the in-order core trained it in EX), so the predictor learns only from instructions that really executed.</p>
+<p>Because the core produces the same commit trace, every existing test applied unchanged. It was also run with a two-entry ROB, which is almost always full, and on 10,000 additional random programs (17.5 million instructions).</p>
+<details>
+<summary>Deep dive: recovery at the ROB head</summary>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Instruction at the head</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Done, no exception</td>
+<td>Write the register file, or memory for a store; free the entry</td>
+</tr>
+<tr>
+<td>Done, and fetch went the wrong way after it</td>
+<td>The same, then discard everything younger and restart fetch at the correct next pc</td>
+</tr>
+<tr>
+<td>Raised an exception</td>
+<td>Discard everything, write <code>mepc</code>, <code>mcause</code> and <code>mtval</code>, and restart fetch at <code>mtvec</code></td>
+</tr>
+</tbody>
+</table>
 </div>
+<p>Discarding means emptying the ROB, the reservation stations, the load/store queue and fetch, and clearing the RAT, so that every register maps to the architectural register file again. Nothing younger than the head has written a register, memory or a CSR, so there is nothing to undo. An instruction that faults on a wrong path never reaches the head and so never traps. The predictor is trained from the head as instructions retire. CSR instructions and <code>mret</code> are serialised: each is dispatched only into an empty ROB and retires before anything else is dispatched.</p>
+</details>
+<div class="callout callout-warn">
+<p><strong>Pitfall: a directed test that tested nothing.</strong> A planted bug let a load overtake an older store whose address was not yet known, and no test failed, although a directed test checked exactly that case. The test made the store's address "late" with a chain of additions, but on a core that dispatches one instruction per cycle such a chain keeps pace with everything behind it. On this core only a cache miss makes a value late, and new checks built on a missing load caught the bug.</p>
+</div>
+<h3 id="results_3">Results<a class="heading-anchor" href="#results_3" title="Link to this section">#</a></h3>
+<p>With the same caches, predictor and prefetchers, replacing the in-order core with the 32-entry out-of-order core makes the kernels <strong>1.03x faster</strong> on average (geometric mean over the fifteen kernels).</p>
+<p>The gain is small for a structural reason. This core still dispatches <strong>one</strong> instruction per cycle and retires <strong>one</strong>, so it can never exceed 1.00 IPC, and the in-order pipeline already comes close whenever nothing stalls it. Out-of-order execution removes waiting; it does not remove work.</p>
+<ul>
+<li><strong>Gains where there is independent work behind a wait.</strong> With the 16-entry ROB, <code>miss_indep</code> needs <strong>26% fewer cycles</strong> (51,836 down to 38,242; IPC 0.59 to 0.79), and <code>list_walk</code> 22% fewer.</li>
+<li><strong>No change elsewhere.</strong> Eight of the fifteen kernels are within 1% of the in-order core.</li>
+<li><strong>Mispredictions cost more.</strong> <code>branch_alt</code> and <code>calls</code> are 6% slower, because a misprediction is repaired at retirement: one extra cycle per misprediction, or 1,252 extra cycles for 1,253 mispredictions in <code>branch_alt</code>.</li>
+<li><strong>A larger window is not automatically better.</strong> With 32 entries, <code>array_sum</code> is 12% <em>slower</em> than with 16. Its loads run further ahead and compete with the prefetcher for the single line transfer the cache can have in progress, and its real misses double, from 752 to 1,596.</li>
+</ul>
+<p>The remaining limit shows in a pair of kernels. <code>ilp_chains</code> and <code>dep_chain</code> contain the same instructions, arranged as four independent chains of arithmetic or as one long chain. On this core they take the same time to within 25 cycles. The core can find four independent operations, but it has one ALU and handles one instruction in and one out per cycle.</p>
 <h2 id="phase-7-two-instructions-per-cycle">Phase 7: two instructions per cycle<a class="heading-anchor" href="#phase-7-two-instructions-per-cycle" title="Link to this section">#</a></h2>
 <h3 id="the-idea-two-of-everything">The idea: two of everything<a class="heading-anchor" href="#the-idea-two-of-everything" title="Link to this section">#</a></h3>
-<p>One in and one out per cycle can never average more than one. So make every stage handle two: a <strong>superscalar</strong> core. In the kitchen: two orders at once, two cooks, two bells. It's not even a new core: the two-wide machine is the 32-entry out-of-order core with its <code>WIDTH</code> parameter changed from 1 to 2. Two instructions travelling together are a <strong>pair</strong>, the older one first.</p>
-<h3 id="the-tricky-bit-what-may-the-second-one-do">The tricky bit: what may the second one do?<a class="heading-anchor" href="#the-tricky-bit-what-may-the-second-one-do" title="Link to this section">#</a></h3>
-<p>Nearly all the work went into rules for the second instruction of a pair:</p>
+<p>A core that takes in one instruction and retires one per cycle cannot average more than one, so every stage is widened to handle two: a <strong>superscalar</strong> core. The two-wide machine is not a new design: it is the 32-entry out-of-order core with its <code>WIDTH</code> parameter changed from 1 to 2. Two instructions that travel together are a <strong>pair</strong>, the older one first.</p>
+<h3 id="the-tricky-bit-what-may-the-second-instruction-do">The tricky bit: what may the second instruction do?<a class="heading-anchor" href="#the-tricky-bit-what-may-the-second-instruction-do" title="Link to this section">#</a></h3>
+<p>Nearly all of the work went into the rules for the second instruction of a pair:</p>
 <ul>
-<li><strong>Fetch.</strong> It comes from the same cache access as the first, so both must sit in the same 32-byte line. If the first is predicted to be a taken branch, the pair ends there.</li>
-<li><strong>Rename.</strong> Both look up the RAT in the same cycle, before it knows about the first. If the second reads what the first writes, it waits for the first one's tag. If both write the same register, the RAT must end up pointing at the second.</li>
-<li><strong>Retire.</strong> The second retires alongside the first only if all it does is write a register. Stores, exceptions and system instructions still retire one per cycle at the head, through the logic already verified in Phase 6.</li>
+<li><strong>Fetch.</strong> It comes from the same cache access as the first, so both must lie in the same 32-byte line. If the first is predicted to be a taken branch, the pair ends there.</li>
+<li><strong>Rename.</strong> Both look up the RAT in the same cycle, before it reflects the first. If the second reads what the first writes, it waits for the first one's tag. If both write the same register, the RAT must end up pointing at the second.</li>
+<li><strong>Retire.</strong> The second retires alongside the first only if it needs nothing special: no store, no exception, no system instruction. Stores, exceptions and system instructions still retire one per cycle at the head, through the logic already verified in Phase 6.</li>
 </ul>
-<p>That last rule is the design's best idea: everything delicate stays on the path that was already proven.</p>
+<p>The purpose of the last rule is that everything that makes retirement delicate stays on the path that was already verified.</p>
+<details>
+<summary>Deep dive: renaming, dispatching and retiring a pair</summary>
+<p>Both instructions read the RAT in the same cycle, before it reflects the first one's destination:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Example</th>
+<th>Handling</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The second reads what the first writes</td>
+<td><code>addi a0, a0, 1</code>; <code>addi a1, a0, 1</code></td>
+<td>The second ignores the RAT for that operand and waits for the first one's tag</td>
+</tr>
+<tr>
+<td>Both write the same register</td>
+<td><code>li a0, 1</code>; <code>li a0, 2</code></td>
+<td>The RAT ends up pointing at the second</td>
+</tr>
+<tr>
+<td>The second writes what the first reads</td>
+<td><code>addi a1, a0, 1</code>; <code>li a0, 50</code></td>
+<td>Nothing special: the first has already read the RAT</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The pair is dispatched together only if there is room for both: two ROB entries, and two free reservation stations or queue entries if both need the same kind. Otherwise the first goes alone, the second follows a cycle later, and fetch waits one cycle. A system instruction is always dispatched alone.</p>
+<p>The second retires with the head only if the head retires without redirecting fetch, and the second is done, raised no exception, and is neither a store nor a system instruction. It may itself be a mispredicted branch; then both retire and everything younger is discarded. If both write the same register, the register file keeps the younger value.</p>
+</details>
 <figure class="figure">
-<a class="figure-link" href="img/ooo_pair.svg"><img alt="Two instructions per cycle: what the second slot may do at fetch, rename, execute and retire, and when it has to stay behind" src="img/ooo_pair.svg" width="980" height="355" loading="lazy" decoding="async"></a>
-<figcaption>The second slot only ever does the easy thing. At width 1 it's never used: same RTL, one parameter.</figcaption>
+<a class="figure-link" href="img/ooo_pair.svg"><img alt="Two instructions per cycle: what the second slot may do at fetch, rename, execute and retire, and when it has to stay behind" src="img/ooo_pair.svg" width="670" height="230" loading="lazy" decoding="async"></a>
+<figcaption>What the second instruction of a pair may do at fetch, rename, execute and retire, and the conditions under which it is held back. At width 1 the second slot is never used; the RTL is the same.</figcaption>
 </figure>
-<p>The checks: 35 sequences of interacting neighbours, each placed three ways in memory (105 checks, since pairing depends on where code lies), a ROB with room for exactly one pair, four properties checked every cycle, and every kernel at width 1 taking exactly its old cycle count.</p>
-<h3 id="what-we-measured_3">What we measured<a class="heading-anchor" href="#what-we-measured_3" title="Link to this section">#</a></h3>
+<p>At width 1, every kernel takes exactly its previous cycle count, and 35 directed sequences of interacting neighbours, each placed at three positions in memory because pairing depends on where code lies (105 checks), test the pairing rules.</p>
+<h3 id="results_4">Results<a class="heading-anchor" href="#results_4" title="Link to this section">#</a></h3>
 <figure class="figure">
-<a class="figure-link" href="img/cores.svg"><img alt="Instructions per cycle for each kernel on three cores on the same machine: in-order, out-of-order one wide, and out-of-order two wide, with a line at one instruction per cycle" src="img/cores.svg" width="940" height="639" loading="lazy" decoding="async"></a>
-<figcaption>Three cores, same caches, predictor and prefetchers. The line at 1.00 is the ceiling for any one-wide core.</figcaption>
+<a class="figure-link" href="img/cores.svg"><img alt="Instructions per cycle for each kernel on three cores on the same machine: in-order, out-of-order one wide, and out-of-order two wide, with a line at one instruction per cycle" src="img/cores.svg" width="670" height="203" loading="lazy" decoding="async"></a>
+<figcaption>Instructions per cycle for each kernel on three cores with the same caches, branch predictor and prefetchers: the in-order pipeline, the 32-entry out-of-order core at width 1, and the same core at width 2. The horizontal line marks 1.00, the limit for any core that handles one instruction per cycle.</figcaption>
 </figure>
 <ul>
-<li><strong>The ceiling breaks.</strong> Eight of the fifteen kernels go above one instruction per cycle, and on average the two-wide core is <strong>1.24x faster</strong> than the one-wide one.</li>
-<li><strong>The twins finally separate.</strong> <code>ilp_chains</code> needs 44% fewer cycles and reaches <strong>1.79 IPC</strong>. <code>dep_chain</code> needs 11% fewer and reaches <strong>1.12</strong>.</li>
-<li><strong>1.12 is the program's limit, not the processor's.</strong> Each of <code>dep_chain</code>'s 16 operations needs the one before, so an iteration can't take fewer than 16 cycles at <em>any</em> width. It takes 16.03. Only the loop counter and branch run alongside: 18 / 16 = 1.12.</li>
-<li><strong>Same guesses.</strong> Every kernel has exactly as many wrong guesses at both widths: the predictor learns from retired instructions in program order.</li>
-<li><strong>Memory-bound code doesn't move.</strong> <code>code_walk</code>, too big for the instruction cache, takes the same 31,957 cycles at both widths.</li>
+<li><strong>Above one instruction per cycle.</strong> Eight of the fifteen kernels exceed 1.00 IPC, and the two-wide core is <strong>1.24x faster</strong> than the one-wide core on average (geometric mean).</li>
+<li><strong>The two chain kernels separate.</strong> <code>ilp_chains</code> needs 44% fewer cycles and reaches <strong>1.79 IPC</strong>. <code>dep_chain</code> needs 11% fewer and reaches <strong>1.12</strong>.</li>
+<li><strong>1.12 is the program's limit, not the processor's.</strong> Each of <code>dep_chain</code>'s 16 operations needs the result of the one before, so an iteration cannot take fewer than 16 cycles at <em>any</em> width. It takes 16.03. Only the loop counter and the branch can run alongside the chain: 18 / 16 = 1.12.</li>
+<li><strong>Prediction is unchanged.</strong> Every kernel has exactly as many mispredictions at both widths, because the predictor learns from retired instructions in program order.</li>
+<li><strong>Memory-bound code does not move.</strong> <code>code_walk</code>, which is too large for the instruction cache, takes the same 31,957 cycles at both widths.</li>
 </ul>
-<p>Why does <code>ilp_chains</code> stop at 1.79, not near 2? <em>Where its loop sits in memory.</em> One <code>nop</code> (an instruction that does nothing) in front of the loop takes it to <strong>1.99</strong>.</p>
+<p><code>ilp_chains</code> reaches 1.79 rather than nearly 2 because of where its loop sits in memory. One <code>nop</code> (an instruction that does nothing) placed in front of the loop raises it to <strong>1.99</strong>.</p>
 <details>
 <summary>Deep dive: the one-nop experiment</summary>
-<p>The loop starts at the sixth word of its 32-byte cache line. A pair can't cross a line, and a predicted-taken branch ends one, so two words get fetched alone every iteration: ten fetches for 18 instructions.</p>
-<p>Put one <code>nop</code> in front of the loop. That shifts it by one word, the closing branch lands in a pair's second slot, and an iteration needs nine fetches. Fetches fall from 15,017 to 13,518, cycles from 15,071 to 13,574, and IPC reaches 1.99.</p>
-<p>The kernel was left as it is, because code placement mattering <em>this much</em> is worth seeing. The study guide has the commands to try it yourself.</p>
+<p>The loop starts at the sixth word of its 32-byte cache line. A pair cannot cross a line, and a predicted-taken branch ends one, so two instructions are fetched alone in every iteration: the last word of the first line, and the closing branch. That makes ten fetches for 18 instructions.</p>
+<p>One <code>nop</code> in front of the loop shifts it by one word, the closing branch lands in a pair's second slot, and an iteration needs nine fetches. Fetches fall from 15,017 to 13,518, cycles from 15,071 to 13,574, and IPC reaches 1.99.</p>
+<p>The kernel is left unchanged, because it shows how much code placement matters at width 2.</p>
 </details>
-<div class="callout callout-watch">
-<p>📺 <strong>Watch:</strong> DDCA lecture <strong>15a</strong>, on superscalar execution. Its two six-instruction examples, one reaching IPC 2 and one held to 1.2 by dependences, are the <code>ilp_chains</code>/<code>dep_chain</code> story in miniature. Reading: the multiple-issue and superscalar material at the end of the same two chapters.</p>
-</div>
 <h2 id="where-the-machine-stands">Where the machine stands<a class="heading-anchor" href="#where-the-machine-stands" title="Link to this section">#</a></h2>
-<p>Time to add it up. Each bar is a geometric mean over the same fifteen kernels, against the pipeline with a 10-cycle memory and no caches.</p>
+<p>Each bar below is a geometric mean over the same fifteen kernels, relative to the pipeline with a 10-cycle memory and no caches.</p>
 <figure class="figure">
-<a class="figure-link" href="img/speedup.svg"><img alt="What each step bought: no caches 1.0x, plus caches 6.0x, plus a second way, branch predictor and prefetchers 9.2x, plus out-of-order execution 9.5x, plus two instructions per cycle 11.8x" src="img/speedup.svg" width="900" height="304" loading="lazy" decoding="async"></a>
-<figcaption>What each step bought, as a running total: 11.8x in all. The biggest jump is the very first one, and it isn't the clever core.</figcaption>
+<a class="figure-link" href="img/speedup.svg"><img alt="What each step bought: no caches 1.0x, plus caches 6.0x, plus a second way, branch predictor and prefetchers 9.2x, plus out-of-order execution 9.5x, plus two instructions per cycle 11.8x" src="img/speedup.svg" width="330" height="178" loading="lazy" decoding="async"></a>
+<figcaption>Cumulative speedup after each step, measured as the geometric mean over the fifteen kernels of cycles relative to the in-order pipeline with a 10-cycle memory and no caches: no caches 1.0x; instruction and data caches 6.0x; a second data-cache way, the branch predictor and the prefetchers 9.2x; out-of-order execution with a 32-entry reorder buffer 9.5x; two instructions per cycle 11.8x.</figcaption>
 </figure>
-<p><strong>The memory system is worth more than everything done to the core.</strong> Caches alone bought a factor of six. Out-of-order execution and the second slot <em>together</em> are worth 1.28x over the in-order pipeline on the same machine. Out-of-order alone is unimpressive, but it's what gives the second slot something to do: it looks past a waiting instruction for ready work.</p>
+<p><strong>The memory system contributed more than all of the changes to the core.</strong> Caches alone gave a factor of 6.0. Out-of-order execution and the second slot <em>together</em> give 1.28x over the in-order pipeline on the same machine. Out-of-order execution alone adds little, but it is what lets the second slot be used: it looks past a waiting instruction for work that is ready.</p>
 <details>
 <summary>Deep dive: each step, kernel by kernel</summary>
 <p>Each step is cycles before divided by cycles after, over the same fifteen kernels (geometric mean, with the best and worst kernel):</p>
@@ -398,36 +637,22 @@ xori a2, a2, 0x55
 </table>
 </div>
 </details>
-<p>That changed the project's direction. Instead of bolting on more parts, the rest of the build takes the cache apart and asks, for every decision inside it: which choice is better, and <em>when</em>?</p>
+<p>This result changed the project's direction. Instead of adding further components, the rest of the project takes the cache apart and asks, for every decision inside it, which choice is better, and under what conditions.</p>
 <h2 id="whats-next-catch-22">What's next: Catch-22<a class="heading-anchor" href="#whats-next-catch-22" title="Link to this section">#</a></h2>
-<p>Remember <code>sieve</code>, missing more with two ways than with one? Not a fluke. In <a href="../cache-22-part-3/">Part 3</a> every choice inside the cache becomes a dial, and we sweep them all. Adding ways can <em>add</em> misses, a second-level cache can evict the very line the program uses most, and we have to test a cache that throws out the wrong line yet still returns the right data.</p>
-<p>The obvious fix backfires. Hence the name.</p>
-<p><strong>If you only remember one thing:</strong> a core can only go as fast as memory feeds it, so before you make the kitchen cleverer, get the ingredients onto the shelf beside the stove.</p>
-<hr>
-<p>The code, the tools and every number in this post are at <a href="https://github.com/IamSid44/Cache-22">github.com/IamSid44/Cache-22</a>. Want to go deeper? There's a study guide with the real code for each phase, commands to run (the one-<code>nop</code> experiment included) and questions to check yourself: <a href="https://github.com/IamSid44/Cache-22/blob/main/docs/learn/00_START_HERE.md">docs/learn/00_START_HERE.md</a>. And if this made any of it click, the lectures will make all of it click: <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">Prof. Mutlu's DDCA playlist</a>.</p>
+<p>Recall that <code>sieve</code> missed more with two ways than with one. In <a href="../cache-22-part-3/">Part 3</a> every choice inside the cache becomes a parameter, and each is swept across its range. Adding ways can <em>add</em> misses, a second-level cache can evict the line the program uses most, and a cache that evicts the wrong line still returns the right data, which makes it hard to test. In several of these cases the obvious remedy makes things worse, which is where the project's name comes from.</p>
+<p>The source code for the processor, the tools and the benchmark kernels is at <a href="https://github.com/IamSid44/Cache-22">github.com/IamSid44/Cache-22</a>.</p>
       </div>
+      <aside class="post-feedback" aria-label="Feedback">
+        <p>Have a question, spotted a mistake, or think a part could be explained more clearly? I would be glad to hear from you, by <a href="mailto:siddarth.g@students.iiit.ac.in">email</a> or on <a href="https://www.linkedin.com/in/siddarth-gottumukkula/" rel="noopener">LinkedIn</a>.</p>
+      </aside>
 
       <nav class="pager" aria-label="More in this series">
         <a class="pager-prev" href="../cache-22-part-1/" rel="prev"><span class="label">Previous · Part 1</span><span>Teaching sand to keep its promises</span></a>
         <a class="pager-next" href="../cache-22-part-3/" rel="next"><span class="label">Next · Part 3</span><span>Catch-22: when the obvious fix backfires</span></a>
       </nav>
-      <footer class="post-foot">
-        <p>Written by <a href="../../">Siddarth Gottumukkula</a>. Questions or corrections are welcome by <a href="mailto:siddarth.g@students.iiit.ac.in">email</a>.</p>
-        <p class="post-foot-links"><a href="../">All writing</a> · <a href="https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fiamsid44.github.io%2Fblog%2Fcache-22-part-2%2F" rel="noopener">Share on LinkedIn</a></p>
-      </footer>
     </article>
   </main>
 
-  <footer class="blog-footer">
-    <div class="blog-wrap blog-footer-inner">
-      <p>© 2026 Siddarth Gottumukkula</p>
-      <ul>
-        <li><a href="../../">Home</a></li>
-        <li><a href="https://github.com/IamSid44" rel="me">GitHub</a></li>
-        <li><a href="https://www.linkedin.com/in/siddarth-gottumukkula/" rel="me">LinkedIn</a></li>
-        <li><a href="mailto:siddarth.g@students.iiit.ac.in">Email</a></li>
-      </ul>
-    </div>
-  </footer>
+  <script type="module">import { initToTop } from "../../js/lib/totop.js"; initToTop();</script>
 </body>
 </html>
