@@ -54,11 +54,10 @@
   <main id="main" class="blog-wrap">
     <article class="post">
       <header class="post-head">
-        <p class="label post-meta"><time datetime="2026-11-17">17 November 2026</time> · 27 min read</p>
         <h1 class="post-title">Catch-22: when the obvious fix backfires</h1>
         <p class="post-dek">Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.</p>
-      <nav class="series" aria-label="Series: Cache-22: building a processor, one headache at a time">
-        <p class="label">Part 3 of 3 · Cache-22: building a processor, one headache at a time</p>
+      <nav class="series" aria-label="Series: Cache-22: building an out-of-order RISC-V processor">
+        <p class="label">Part 3 of 3 · Cache-22: building an out-of-order RISC-V processor</p>
         <ol>
           <li><a href="../cache-22-part-1/"><span class="series-num mono">01</span> <span>Teaching sand to keep its promises</span></a></li><li><a href="../cache-22-part-2/"><span class="series-num mono">02</span> <span>The need for speed</span></a></li><li><span aria-current="page"><span class="series-num mono">03</span> <span>Catch-22: when the obvious fix backfires</span></span></li>
         </ol>
@@ -72,10 +71,7 @@
 <div class="callout callout-credit">
 <p><strong>Standing on the shoulders of giants.</strong> This whole project follows Prof. Onur Mutlu's <em>Digital Design and Computer Architecture</em> (DDCA) lectures at ETH Zürich, Spring 2025. Each lecture was watched before its phase started, and the design follows them closely. They are free: the <a href="https://safari.ethz.ch/ddca/spring2025/doku.php?id=start">course page</a>, the <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">lecture playlist</a> and <a href="https://www.youtube.com/@OnurMutluLectures">the channel</a>. Two textbooks backed them up: Patterson and Hennessy's <em>Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition</em>, and Harris and Harris's <em>Digital Design and Computer Architecture, RISC-V Edition</em>.</p>
 </div>
-<h2 id="cache-vocabulary-in-sixty-seconds">Cache vocabulary in sixty seconds<a class="heading-anchor" href="#cache-vocabulary-in-sixty-seconds" title="Link to this section">#</a></h2>
-<p>A <strong>cache</strong> is a small, fast memory beside the processor that keeps copies of recently used data: a bookshelf next to your desk, with the library (main memory) down the street. Data moves in <strong>lines</strong> of 32 bytes, whole books rather than single pages.</p>
-<p>The shelf is split into <strong>sets</strong>, each with a few slots called <strong>ways</strong>. A line's address decides its set; within the set, any way will do. A <strong>direct-mapped</strong> cache has one way per set, a <strong>4-way</strong> cache four. Finding your line is a <strong>hit</strong>; not finding it is a <strong>miss</strong>, and a trip to the library.</p>
-<p>Project words: the <strong>RTL</strong> is the processor's hardware description (SystemVerilog, run in a simulator). The <strong>golden model</strong> is a simple Python simulator that defines the right answer, and the <strong>commit trace</strong>, the list of every finished instruction and what it wrote, must match it line for line. <strong>Kernels</strong> are small hand-written benchmark programs. Everything runs in simulation, and every result is a count of <strong>clock cycles</strong> from a run that also produced the correct answer.</p>
+<p>The cache organisation from Part 2 (32-byte lines, sets and ways, direct-mapped and set-associative caches) and the checking from Part 1 (the golden model and its commit trace) are used throughout. Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.</p>
 <h2 id="phase-8-every-choice-becomes-a-knob">Phase 8: every choice becomes a knob<a class="heading-anchor" href="#phase-8-every-choice-becomes-a-knob" title="Link to this section">#</a></h2>
 <p>The cache of Phase 3 fixed each of its design choices without comparing the alternatives. Phase 8 turns each one into a parameter, so that two machines differ in <strong>exactly one thing</strong> and run the same kernels.</p>
 <p><strong>Which line leaves the shelf?</strong> When a set is full, one line must leave: the <strong>victim</strong>. The rule that picks it is the <strong>replacement policy</strong>. Four were built:</p>

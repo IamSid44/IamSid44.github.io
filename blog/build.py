@@ -15,7 +15,6 @@ import argparse
 import datetime as dt
 import html
 import json
-import math
 import re
 import struct
 import sys
@@ -34,7 +33,6 @@ FEEDBACK = (
     f'I would be glad to hear from you, by <a href="mailto:{EMAIL}">email</a> '
     f'or on <a href="{LINKEDIN}" rel="noopener">LinkedIn</a>.'
 )
-WORDS_PER_MINUTE = 220
 
 BLOG_DIR = Path(__file__).resolve().parent
 SRC_DIR = BLOG_DIR / "src"
@@ -66,7 +64,6 @@ class Post:
     draft: bool = False
     body_md: str = ""
     body_html: str = ""
-    minutes: int = 1
     siblings: list["Post"] = field(default_factory=list)  # every published part of the series, in order
 
     @property
@@ -214,11 +211,6 @@ def render_body(post: Post) -> str:
     return out
 
 
-def reading_minutes(text: str) -> int:
-    words = re.findall(r"[A-Za-z0-9][\w'’.-]*", re.sub(r"<[^>]+>|!\[[^\]]*\]\([^)]*\)", " ", text))
-    return max(1, math.ceil(len(words) / WORDS_PER_MINUTE))
-
-
 # ---------------------------------------------------------------- page chrome
 
 e = lambda s: html.escape(str(s), quote=True)  # noqa: E731
@@ -234,10 +226,6 @@ FAVICON = (
     "%3Crect x='11' y='12' width='3' height='14'/%3E%3Crect x='16' y='6' width='3' height='20'/%3E%3Crect x='21' "
     "y='15' width='3' height='11'/%3E%3C/g%3E%3C/svg%3E"
 )
-
-
-def fmt_date(d: dt.date) -> str:
-    return f"{d.day} {d.strftime('%B %Y')}"
 
 
 def head(*, title: str, description: str, canonical: str, root: str, og: dict[str, str], noindex: bool) -> str:
@@ -382,7 +370,6 @@ def render_post(post: Post) -> str:
   <main id="main" class="blog-wrap">
     <article class="post">
       <header class="post-head">{draft_note}
-        <p class="label post-meta"><time datetime="{post.date.isoformat()}">{fmt_date(post.date)}</time> · {post.minutes} min read</p>
         <h1 class="post-title">{e(post.title)}</h1>
         {f'<p class="post-dek">{e(post.description)}</p>' if post.description else ""}{series_banner(post)}
       </header>
@@ -419,7 +406,6 @@ def render_index(posts: list[Post]) -> str:
           <li class="index-post">
             <a href="{p.slug}/">{num}<span class="index-title">{e(p.title)}</span></a>
             {dek}
-            <p class="label"><time datetime="{p.date.isoformat()}">{fmt_date(p.date)}</time> · {p.minutes} min read</p>
           </li>"""
 
     sections = []
@@ -480,11 +466,9 @@ def posts_json(posts: list[Post]) -> str:
         {
             "title": p.title,
             "url": f"blog/{p.slug}/",
-            "date": p.date.isoformat(),
             "description": p.description,
             "series": p.series,
             "part": p.part,
-            "minutes": p.minutes,
         }
         for p in ordered
     ]
@@ -543,7 +527,6 @@ def main() -> int:
     print(f"Building {len(build)} post(s) from blog/src/")
     for p in build:
         p.body_html = render_body(p)
-        p.minutes = reading_minutes(p.body_md)
         write(p.out_dir / "index.html", render_post(p))
     write(BLOG_DIR / "index.html", render_index(published))
     write(BLOG_DIR / "posts.json", posts_json(published))

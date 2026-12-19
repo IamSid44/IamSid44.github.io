@@ -3,7 +3,7 @@ title: The need for speed
 slug: cache-22-part-2
 date: 2026-11-17
 description: Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.
-series: Cache-22: building a processor, one headache at a time
+series: Cache-22: building an out-of-order RISC-V processor
 part: 2
 og_image: img/speedup.png
 draft: false
@@ -21,11 +21,11 @@ This part removes that assumption, measures what it costs, and then recovers the
 
 </div>
 
-Some vocabulary:
+Terms used below:
 
-- A **cycle** is one clock tick. **IPC** (instructions per cycle) is how many instructions complete per cycle on average.
+- **IPC** (instructions per cycle) is how many instructions complete per cycle on average.
 - A **kernel** is one of the project's small benchmark programs, each written so that one part of the machine visibly changes its cycle count. Fifteen of them are used in this part.
-- The five pipeline stages are fetch (**IF**), decode (**ID**), execute (**EX**, where the **ALU**, the arithmetic-logic unit, computes), memory (**MEM**) and write back (**WB**).
+- The five pipeline stages are fetch (**IF**), decode (**ID**), execute (**EX**), memory (**MEM**) and write back (**WB**).
 - In the pipeline of Part 1, fetch always continues with the next instruction in memory (static predict-not-taken), and branches and jumps are resolved in EX. A taken branch or jump therefore **flushes** (discards) the two instructions fetched behind it, at a cost of two cycles.
 
 Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.
@@ -93,12 +93,6 @@ The waiting access then hits in the following cycle. A clean miss therefore cost
 A store that hits writes the cached line and sets its dirty bit; memory is updated only when that line is evicted. A store that misses brings the line in first and then writes it. In `array_sum`, 512 of the 4,608 misses (about one in nine) also write back a dirty line, so a miss costs about 13 cycles on average.
 
 </details>
-
-<div class="callout callout-warn" markdown>
-
-**Pitfall: the simulator concealed a bug.** The **mutation check** (Part 1's tool that plants bugs and checks that the tests notice) made the cache ignore its "this line is valid" bit, and no test failed. In simulation, storage that has never been written holds `X` ("unknown"), and `X` never matches a tag, so an empty line could never produce a false hit. The cache testbench now fills the cache with plausible garbage before reset, as real memory cells would hold.
-
-</div>
 
 ### Results
 

@@ -54,11 +54,10 @@
   <main id="main" class="blog-wrap">
     <article class="post">
       <header class="post-head">
-        <p class="label post-meta"><time datetime="2026-11-17">17 November 2026</time> · 25 min read</p>
         <h1 class="post-title">Teaching sand to keep its promises</h1>
         <p class="post-dek">Where Cache-22 starts, and how a golden-model checker, a five-stage RV64I pipeline and precise exceptions were built on top of a course project.</p>
-      <nav class="series" aria-label="Series: Cache-22: building a processor, one headache at a time">
-        <p class="label">Part 1 of 3 · Cache-22: building a processor, one headache at a time</p>
+      <nav class="series" aria-label="Series: Cache-22: building an out-of-order RISC-V processor">
+        <p class="label">Part 1 of 3 · Cache-22: building an out-of-order RISC-V processor</p>
         <ol>
           <li><span aria-current="page"><span class="series-num mono">01</span> <span>Teaching sand to keep its promises</span></span></li><li><a href="../cache-22-part-2/"><span class="series-num mono">02</span> <span>The need for speed</span></a></li><li><a href="../cache-22-part-3/"><span class="series-num mono">03</span> <span>Catch-22: when the obvious fix backfires</span></a></li>
         </ol>
@@ -151,11 +150,6 @@
 </div>
 <h2 id="a-few-terms">A few terms<a class="heading-anchor" href="#a-few-terms" title="Link to this section">#</a></h2>
 <ul>
-<li>An <strong>instruction</strong> is one step of a program as the processor runs it: add two numbers, read memory, jump somewhere if two values are equal.</li>
-<li>A <strong>bit</strong> is a single 0 or 1; a <strong>byte</strong> is 8 bits. A <strong>64-bit</strong> processor works on numbers 64 bits wide.</li>
-<li><strong>Registers</strong> are the processor's tiny, very fast storage: 32 of them here, each holding a 64-bit number. Think sticky notes on your desk. <strong>Memory</strong> is the filing cabinet across the room, read with <strong>loads</strong> and written with <strong>stores</strong>.</li>
-<li>The <strong>program counter (pc)</strong> is the address of the instruction being run: your finger on the current line of the recipe.</li>
-<li>The processor marches to a <strong>clock</strong>. Each tick is a <strong>cycle</strong>, and state only changes at a tick.</li>
 <li><strong>IPC (instructions per cycle)</strong> is how many instructions finish per cycle on average. Same program, higher IPC, fewer cycles.</li>
 <li><strong>RISC-V</strong> is an openly specified instruction set, a public contract for what every instruction means. Cache-22 implements <strong>RV64I</strong>, its 64-bit base: arithmetic, logic, shifts, loads, stores, branches and jumps.</li>
 <li><strong>RTL</strong> is the hardware description itself, the SystemVerilog that describes the circuit. A <strong>testbench</strong> is the simulation harness wrapped around it: it loads a program, runs the clock and records what happens.</li>
@@ -173,7 +167,7 @@
 </ul>
 <p>Both cores support the same eight instructions: <code>add</code>, <code>sub</code>, <code>and</code>, <code>or</code>, <code>addi</code>, <code>ld</code>, <code>sd</code> and <code>beq</code>. The instruction memory is an array of bytes, from which four consecutive bytes form an instruction; the data memory is an array of 64-bit words. The test programs include a Fibonacci table, vector addition, the sum of the first N integers and a linear search, plus a set of programs that each exercise one pipeline hazard.</p>
 <p>These are the fundamentals on which the rest of this series builds. For readers who want them in depth, the two textbooks in the credit box above cover this material thoroughly: chapter 4 of Patterson and Hennessy (the processor), and chapter 7 of Harris and Harris, which walks from a single-cycle core to a pipelined one.</p>
-<p>Before changing anything, the first job was a small Python reference model of the two cores, and all their test programs were run on both the model and the hardware; they agreed in 31 out of 31 cases. Writing the model meant stating precisely what the hardware does, and that showed several design choices that differ from the standard RISC-V specification. Cache-22 targets standard RV64I, so its new core handles each of them differently; they are listed in a deep dive in Phase 1.</p>
+<p>Before changing anything, the first job was a small Python reference model of the two cores, and all their test programs were run on both the model and the hardware. Writing the model meant stating precisely what the hardware does, and that showed several design choices that differ from the standard RISC-V specification. Cache-22 targets standard RV64I, so its new core handles each of them differently; they are listed in a deep dive in Phase 1.</p>
 <p>The first phase therefore adds no processor feature. It builds the means to check one.</p>
 <h2 id="phase-0-build-the-referee-before-the-player">Phase 0: build the referee before the player<a class="heading-anchor" href="#phase-0-build-the-referee-before-the-player" title="Link to this section">#</a></h2>
 <h3 id="the-problem">The problem<a class="heading-anchor" href="#the-problem" title="Link to this section">#</a></h3>
@@ -447,7 +441,6 @@ C 0000000000000018 00339e93 x29=0000000000000008
 <p>Part 1 has built a referee that defines "correct" once, a pipeline whose every cycle can be accounted for, and exceptions with a clean cut.</p>
 <p>So far, though, memory has answered in the <em>same cycle</em> it was asked, and no real memory does that. In Part 2, every memory access takes ten cycles, and every kernel becomes about ten times slower, whatever it does, because every single instruction has to be fetched from memory. The pipeline is starved for instructions. (The cure, it turns out, is not a cleverer core.)</p>
 <p>How caches, branch prediction, prefetching and an out-of-order core recover most of that time is the subject of <a href="../cache-22-part-2/">Part 2: The need for speed</a>.</p>
-<p><strong>If you only remember one thing:</strong> before you make a processor fast, build the thing that tells you it's <em>right</em>. Every clever trick after that is a question of "how many cooks"; the recipe never changes.</p>
 <hr>
 <p>The code, the tools and every number in this post are at <a href="https://github.com/IamSid44/Cache-22">github.com/IamSid44/Cache-22</a>.</p>
       </div>

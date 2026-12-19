@@ -54,11 +54,10 @@
   <main id="main" class="blog-wrap">
     <article class="post">
       <header class="post-head">
-        <p class="label post-meta"><time datetime="2026-11-17">17 November 2026</time> · 29 min read</p>
         <h1 class="post-title">The need for speed</h1>
         <p class="post-dek">Caches, branch prediction, prefetching, out-of-order execution and two instructions per cycle, and the measured effect of each on a RISC-V core.</p>
-      <nav class="series" aria-label="Series: Cache-22: building a processor, one headache at a time">
-        <p class="label">Part 2 of 3 · Cache-22: building a processor, one headache at a time</p>
+      <nav class="series" aria-label="Series: Cache-22: building an out-of-order RISC-V processor">
+        <p class="label">Part 2 of 3 · Cache-22: building an out-of-order RISC-V processor</p>
         <ol>
           <li><a href="../cache-22-part-1/"><span class="series-num mono">01</span> <span>Teaching sand to keep its promises</span></a></li><li><span aria-current="page"><span class="series-num mono">02</span> <span>The need for speed</span></span></li><li><a href="../cache-22-part-3/"><span class="series-num mono">03</span> <span>Catch-22: when the obvious fix backfires</span></a></li>
         </ol>
@@ -72,11 +71,11 @@
 <div class="callout callout-credit">
 <p><strong>Standing on the shoulders of giants.</strong> Every idea in this part comes from Prof. Onur Mutlu's <em>Digital Design and Computer Architecture</em> (DDCA) lectures at ETH Zürich, Spring 2025: the caches, the 2-bit counter, the three ways to grade a prefetcher, Tomasulo's algorithm and the reorder buffer. I watched each lecture before starting its phase, and the design follows them. They're free: the <a href="https://safari.ethz.ch/ddca/spring2025/doku.php?id=start">course page</a>, the <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">Spring 2025 playlist</a> and <a href="https://www.youtube.com/@OnurMutluLectures">the channel</a>. Two textbooks filled the gaps: Patterson and Hennessy's <em>Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition</em>, and Harris and Harris's <em>Digital Design and Computer Architecture, RISC-V Edition</em>.</p>
 </div>
-<p>Some vocabulary:</p>
+<p>Terms used below:</p>
 <ul>
-<li>A <strong>cycle</strong> is one clock tick. <strong>IPC</strong> (instructions per cycle) is how many instructions complete per cycle on average.</li>
+<li><strong>IPC</strong> (instructions per cycle) is how many instructions complete per cycle on average.</li>
 <li>A <strong>kernel</strong> is one of the project's small benchmark programs, each written so that one part of the machine visibly changes its cycle count. Fifteen of them are used in this part.</li>
-<li>The five pipeline stages are fetch (<strong>IF</strong>), decode (<strong>ID</strong>), execute (<strong>EX</strong>, where the <strong>ALU</strong>, the arithmetic-logic unit, computes), memory (<strong>MEM</strong>) and write back (<strong>WB</strong>).</li>
+<li>The five pipeline stages are fetch (<strong>IF</strong>), decode (<strong>ID</strong>), execute (<strong>EX</strong>), memory (<strong>MEM</strong>) and write back (<strong>WB</strong>).</li>
 <li>In the pipeline of Part 1, fetch always continues with the next instruction in memory (static predict-not-taken), and branches and jumps are resolved in EX. A taken branch or jump therefore <strong>flushes</strong> (discards) the two instructions fetched behind it, at a cost of two cycles.</li>
 </ul>
 <p>Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.</p>
@@ -124,9 +123,6 @@ offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 <p>The waiting access then hits in the following cycle. A clean miss therefore costs memory latency + 2 cycles, 12 here: one cycle to start the miss, 10 for memory, and one after the line arrives. A dirty victim adds latency + 1, or 11 more cycles, for the write-back.</p>
 <p>A store that hits writes the cached line and sets its dirty bit; memory is updated only when that line is evicted. A store that misses brings the line in first and then writes it. In <code>array_sum</code>, 512 of the 4,608 misses (about one in nine) also write back a dirty line, so a miss costs about 13 cycles on average.</p>
 </details>
-<div class="callout callout-warn">
-<p><strong>Pitfall: the simulator concealed a bug.</strong> The <strong>mutation check</strong> (Part 1's tool that plants bugs and checks that the tests notice) made the cache ignore its "this line is valid" bit, and no test failed. In simulation, storage that has never been written holds <code>X</code> ("unknown"), and <code>X</code> never matches a tag, so an empty line could never produce a false hit. The cache testbench now fills the cache with plausible garbage before reset, as real memory cells would hold.</p>
-</div>
 <h3 id="results">Results<a class="heading-anchor" href="#results" title="Link to this section">#</a></h3>
 <p>The two caches make the machine <strong>6.0x faster</strong>. This is a <strong>geometric mean</strong> over the fifteen kernels: an average that multiplies ratios instead of adding them, so that "2x faster" and "2x slower" cancel out.</p>
 <p>Most of the gain comes from the instruction cache: each kernel's code fits in 1 KiB, so there are at most 9 instruction misses per run. The data cache helps as much as each access pattern allows:</p>

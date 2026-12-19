@@ -3,7 +3,7 @@ title: Catch-22: when the obvious fix backfires
 slug: cache-22-part-3
 date: 2026-11-17
 description: Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.
-series: Cache-22: building a processor, one headache at a time
+series: Cache-22: building an out-of-order RISC-V processor
 part: 3
 og_image: img/anomalies.png
 draft: false
@@ -21,13 +21,7 @@ This part asks a different question. A cache contains a dozen design choices: **
 
 </div>
 
-## Cache vocabulary in sixty seconds
-
-A **cache** is a small, fast memory beside the processor that keeps copies of recently used data: a bookshelf next to your desk, with the library (main memory) down the street. Data moves in **lines** of 32 bytes, whole books rather than single pages.
-
-The shelf is split into **sets**, each with a few slots called **ways**. A line's address decides its set; within the set, any way will do. A **direct-mapped** cache has one way per set, a **4-way** cache four. Finding your line is a **hit**; not finding it is a **miss**, and a trip to the library.
-
-Project words: the **RTL** is the processor's hardware description (SystemVerilog, run in a simulator). The **golden model** is a simple Python simulator that defines the right answer, and the **commit trace**, the list of every finished instruction and what it wrote, must match it line for line. **Kernels** are small hand-written benchmark programs. Everything runs in simulation, and every result is a count of **clock cycles** from a run that also produced the correct answer.
+The cache organisation from Part 2 (32-byte lines, sets and ways, direct-mapped and set-associative caches) and the checking from Part 1 (the golden model and its commit trace) are used throughout. Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.
 
 ## Phase 8: every choice becomes a knob
 

@@ -3,7 +3,7 @@ title: Teaching sand to keep its promises
 slug: cache-22-part-1
 date: 2026-11-17
 description: Where Cache-22 starts, and how a golden-model checker, a five-stage RV64I pipeline and precise exceptions were built on top of a course project.
-series: Cache-22: building a processor, one headache at a time
+series: Cache-22: building an out-of-order RISC-V processor
 part: 1
 og_image: img/system.png
 draft: false
@@ -50,11 +50,6 @@ The project grew in eleven phases. Each one adds a single extension to the core 
 
 ## A few terms
 
-- An **instruction** is one step of a program as the processor runs it: add two numbers, read memory, jump somewhere if two values are equal.
-- A **bit** is a single 0 or 1; a **byte** is 8 bits. A **64-bit** processor works on numbers 64 bits wide.
-- **Registers** are the processor's tiny, very fast storage: 32 of them here, each holding a 64-bit number. Think sticky notes on your desk. **Memory** is the filing cabinet across the room, read with **loads** and written with **stores**.
-- The **program counter (pc)** is the address of the instruction being run: your finger on the current line of the recipe.
-- The processor marches to a **clock**. Each tick is a **cycle**, and state only changes at a tick.
 - **IPC (instructions per cycle)** is how many instructions finish per cycle on average. Same program, higher IPC, fewer cycles.
 - **RISC-V** is an openly specified instruction set, a public contract for what every instruction means. Cache-22 implements **RV64I**, its 64-bit base: arithmetic, logic, shifts, loads, stores, branches and jumps.
 - **RTL** is the hardware description itself, the SystemVerilog that describes the circuit. A **testbench** is the simulation harness wrapped around it: it loads a program, runs the clock and records what happens.
@@ -77,7 +72,7 @@ Both cores support the same eight instructions: `add`, `sub`, `and`, `or`, `addi
 
 These are the fundamentals on which the rest of this series builds. For readers who want them in depth, the two textbooks in the credit box above cover this material thoroughly: chapter 4 of Patterson and Hennessy (the processor), and chapter 7 of Harris and Harris, which walks from a single-cycle core to a pipelined one.
 
-Before changing anything, the first job was a small Python reference model of the two cores, and all their test programs were run on both the model and the hardware; they agreed in 31 out of 31 cases. Writing the model meant stating precisely what the hardware does, and that showed several design choices that differ from the standard RISC-V specification. Cache-22 targets standard RV64I, so its new core handles each of them differently; they are listed in a deep dive in Phase 1.
+Before changing anything, the first job was a small Python reference model of the two cores, and all their test programs were run on both the model and the hardware. Writing the model meant stating precisely what the hardware does, and that showed several design choices that differ from the standard RISC-V specification. Cache-22 targets standard RV64I, so its new core handles each of them differently; they are listed in a deep dive in Phase 1.
 
 The first phase therefore adds no processor feature. It builds the means to check one.
 
@@ -349,8 +344,6 @@ Part 1 has built a referee that defines "correct" once, a pipeline whose every c
 So far, though, memory has answered in the *same cycle* it was asked, and no real memory does that. In Part 2, every memory access takes ten cycles, and every kernel becomes about ten times slower, whatever it does, because every single instruction has to be fetched from memory. The pipeline is starved for instructions. (The cure, it turns out, is not a cleverer core.)
 
 How caches, branch prediction, prefetching and an out-of-order core recover most of that time is the subject of [Part 2: The need for speed](../cache-22-part-2/).
-
-**If you only remember one thing:** before you make a processor fast, build the thing that tells you it's *right*. Every clever trick after that is a question of "how many cooks"; the recipe never changes.
 
 ---
 

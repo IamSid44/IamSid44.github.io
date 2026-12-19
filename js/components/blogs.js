@@ -4,18 +4,11 @@
 import { html, mount } from "../lib/dom.js";
 import { icons } from "../lib/icons.js";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const monthYear = (iso) => {
-  const [year, month] = iso.split("-");
-  return `${MONTHS[Number(month) - 1]} ${year}`;
-};
-
 function postRow(post) {
   return html`
     <li class="blog-part">
       ${post.part ? html`<span class="blog-part-num mono" aria-hidden="true">${String(post.part).padStart(2, "0")}</span>` : ""}
       <h4 class="blog-part-title"><a href="${post.url}">${post.title}</a></h4>
-      <span class="blog-part-time label">${post.minutes} min read</span>
       ${post.description ? html`<p class="blog-part-one">${post.description}</p>` : ""}
       <span class="blog-part-icon">${icons.arrow}</span>
     </li>
@@ -23,18 +16,12 @@ function postRow(post) {
 }
 
 function seriesCard(title, posts, index) {
-  const minutes = posts.reduce((sum, p) => sum + p.minutes, 0);
-  const dates = posts.map((p) => p.date).sort();
-  const first = monthYear(dates[0]);
-  const last = monthYear(dates[dates.length - 1]);
   return html`
     <article class="blog-series" data-reveal style="--i:${index}">
       <header class="blog-series-head">
         <p class="blog-series-meta">
           <span class="label blog-series-kind">${title ? "Series" : "Posts"}</span>
           <span class="label">${posts.length} ${title ? "part" : "post"}${posts.length === 1 ? "" : "s"}</span>
-          <span class="label">${minutes} min in all</span>
-          <span class="label">${first === last ? first : `${first} to ${last}`}</span>
         </p>
         ${title ? html`<h3 class="blog-series-title">${title}</h3>` : ""}
       </header>
