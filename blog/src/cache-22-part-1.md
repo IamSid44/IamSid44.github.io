@@ -274,6 +274,8 @@ For `array_sum`, a kernel that sums an array, the run has 46,116 instructions, 4
 
 Across the kernels, IPC ranges from 0.5 to 0.9. **Control flow accounts for the largest loss**: `calls`, which consists of function calls and returns, spends 48% of its cycles on squashed instructions. **Load-use stalls account for less**, at most 13% of cycles (`stride_walk`).
 
+The kernels were written for this project, so the formula was also checked on programs that were not: 19 C programs from [Embench 1.0](https://github.com/embench/embench-iot), a public benchmark suite for small processors that includes image decoding, cryptography, compression and sorting. **It gives the cycle count of all 19 exactly.** They run at 0.60 to 0.98 IPC, 0.75 on average. Taken branches and jumps cost them 22% of their cycles and load-use stalls 2%, so the ranking is the same: control flow first. From Part 2 onwards, these programs provide the headline results.
+
 The pipeline was checked against the golden model throughout: `hazards.S`, a directed test with 18 checks covering each forwarding path, stall and flush, and 1,000 random programs (1.28 million instructions) all produced identical traces, and the mutation check caught all 14 bugs planted at this stage.
 
 Three limitations remain: the core cannot yet handle an instruction that *can't* run (next), memory answers instantly (no real memory does), and every taken branch costs two cycles.

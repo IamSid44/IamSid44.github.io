@@ -74,15 +74,15 @@
 <p>Terms used below:</p>
 <ul>
 <li><strong>IPC</strong> (instructions per cycle) is how many instructions complete per cycle on average.</li>
-<li>A <strong>kernel</strong> is one of the project's small benchmark programs, each written so that one part of the machine visibly changes its cycle count. Fifteen of them are used in this part.</li>
-<li>The <strong>real programs</strong> are the 19 C programs of <a href="https://github.com/embench/embench-iot">Embench 1.0</a>, a public suite for small processors: image decoding, cryptography, compression, sorting, numerics and others. All 19 were compiled for this processor and run on the same machines. The kernels show <em>how</em> a component works; the real programs show what it is <em>worth</em>.</li>
+<li>The <strong>real programs</strong> are the 19 C programs of <a href="https://github.com/embench/embench-iot">Embench 1.0</a>, a public suite for small processors: image decoding, cryptography, compression, sorting, numerics and others. All 19 were compiled for this processor and run on every machine in this part. They show what each component is <em>worth</em>, so each set of results starts with them.</li>
+<li>A <strong>kernel</strong> is one of the project's small benchmark programs, each written so that one part of the machine visibly changes its cycle count. Fifteen of them are used in this part. They show <em>why</em> a component helps, or does not.</li>
 <li>The five pipeline stages are fetch (<strong>IF</strong>), decode (<strong>ID</strong>), execute (<strong>EX</strong>), memory (<strong>MEM</strong>) and write back (<strong>WB</strong>).</li>
 <li>In the pipeline of Part 1, fetch always continues with the next instruction in memory (static predict-not-taken), and branches and jumps are resolved in EX. A taken branch or jump therefore <strong>flushes</strong> (discards) the two instructions fetched behind it, at a cost of two cycles.</li>
 </ul>
 <p>Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.</p>
 <h2 id="phase-3-the-memory-wall">Phase 3: the memory wall<a class="heading-anchor" href="#phase-3-the-memory-wall" title="Link to this section">#</a></h2>
 <h3 id="the-problem-memory-is-slow">The problem: memory is slow<a class="heading-anchor" href="#the-problem-memory-is-slow" title="Link to this section">#</a></h3>
-<p>Real memory is far slower than a processor. In Phase 3 the ideal memory was replaced with one that takes <strong>10 cycles</strong> for every transfer. Because the pipeline fetches an instruction from memory every cycle, every kernel ran about <strong>ten times slower</strong>, whatever it computed: IPC fell from 0.5–0.9 to 0.06–0.09.</p>
+<p>Real memory is far slower than a processor. In Phase 3 the ideal memory was replaced with one that takes <strong>10 cycles</strong> for every transfer. Because the pipeline fetches an instruction from memory every cycle, every program ran about <strong>ten times slower</strong>, whatever it computed: the real programs by a factor of 9.9 on average, from 0.60–0.98 IPC down to 0.07–0.09.</p>
 <p>The processor now spends most of its time waiting. This gap between a fast processor and a slow memory is known as the <strong>memory wall</strong>.</p>
 <h3 id="the-idea-a-small-fast-copy-close-by">The idea: a small, fast copy close by<a class="heading-anchor" href="#the-idea-a-small-fast-copy-close-by" title="Link to this section">#</a></h3>
 <p>Programs have <strong>locality</strong>: data used recently is likely to be used again soon (<strong>temporal</strong> locality, as in a loop), and so is the data next to it (<strong>spatial</strong> locality, as in an array read in order).</p>
@@ -126,7 +126,8 @@ offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 </details>
 <h3 id="results">Results<a class="heading-anchor" href="#results" title="Link to this section">#</a></h3>
 <p>The two caches make the machine <strong>6.8x faster</strong> on the real programs and <strong>6.0x</strong> on the kernels. Both are <strong>geometric means</strong>: an average that multiplies ratios instead of adding them, so that "2x faster" and "2x slower" cancel out.</p>
-<p>Most of the gain comes from the instruction cache: each kernel's code fits in 1 KiB, so there are at most 9 instruction misses per run. The real programs have several KiB of code and still miss on 3.6% of their fetches, which matters again at the end of this part. The data cache helps as much as each access pattern allows:</p>
+<p><strong>Most of the gain comes from the instruction cache.</strong> Every instruction has to be fetched, while only about one in six of the real programs' instructions reads or writes data. The gain therefore depends mainly on how well a program's code fits in 1 KiB. On average 3.6% of fetches still miss. <code>aha-mont64</code>, a small arithmetic program that hardly ever misses, gains 9.7x. <code>nsichneu</code>, which runs through 21 KiB of code, misses on 16% of its fetches and gains only 3.6x.</p>
+<p><strong>The data cache helps as much as the access pattern allows.</strong> The real programs miss on 7.8% of their data accesses on average, from almost none to 53% (<code>nettle-aes</code>, which looks values up in scattered table entries). The kernels show the patterns behind such numbers one at a time:</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Table">
 <table>
 <thead>
@@ -161,7 +162,8 @@ offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 </table>
 </div>
 <p>A miss rate does not say what the misses cost. <code>array_sum</code> misses on a quarter of its accesses, yet spends 52% of its cycles waiting for the data cache.</p>
-<h3 id="the-conflict-kernel-and-a-second-way">The <code>conflict</code> kernel, and a second way<a class="heading-anchor" href="#the-conflict-kernel-and-a-second-way" title="Link to this section">#</a></h3>
+<h3 id="a-second-way">A second way<a class="heading-anchor" href="#a-second-way" title="Link to this section">#</a></h3>
+<p>Some misses are not caused by a lack of room, but by two lines that must share one place. The <code>conflict</code> kernel isolates this.</p>
 <p><code>conflict</code>'s two arrays total 1 KiB, so they would fit. But they sit exactly 4,096 bytes apart, so <code>A[i]</code> and <code>B[i]</code> always map to the same set and compete for its single line: every read evicts the line the next read needs, and all 7,808 accesses miss. This is the classic A, B, A, B conflict pattern.</p>
 <p>The remedy keeps the same 1 KiB but uses half as many sets (16), each holding two lines (<strong>ways</strong>): a <strong>2-way set-associative</strong> cache. <code>conflict</code> drops to 32 misses (one per line, the first time it is used) and runs <strong>3.6x faster</strong>. When a full set needs room, the line used longest ago is evicted: <strong>LRU</strong> (least recently used).</p>
 <figure class="figure">
@@ -169,7 +171,7 @@ offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 <figcaption>Share of data accesses that miss, per kernel, for a 1 KiB data cache that is direct-mapped (32 sets of one line) or 2-way set-associative (16 sets of two lines), on the in-order pipeline with a 10-cycle memory. The second way removes nearly all of <code>conflict</code>'s misses and none of <code>stride_walk</code>'s, which touches far more lines than 1 KiB can hold.</figcaption>
 </figure>
 <p><code>sieve</code> behaves differently: with two ways it misses slightly <em>more</em>, 886 times against 865. At the same size, two ways means half as many sets, so some lines that used to occupy different sets now compete for one. This effect returns in Part 3.</p>
-<p>On the real programs, whose arrays rarely collide this neatly, the second way is worth <strong>1.02x</strong> on average and 1.10x at best.</p>
+<p><strong>Real programs gain far less: 1.02x on average and 1.10x at best.</strong> The second way does remove misses, taking the average from 7.8% of data accesses to 6.5%. But the real programs spend only 8% of their cycles waiting for data in the first place, so there is little time to save. Part 3 looks at much larger programs, for which a second way matters more.</p>
 <h2 id="phase-4-branch-prediction">Phase 4: branch prediction<a class="heading-anchor" href="#phase-4-branch-prediction" title="Link to this section">#</a></h2>
 <h3 id="the-problem-choosing-the-next-pc-before-decoding">The problem: choosing the next pc before decoding<a class="heading-anchor" href="#the-problem-choosing-the-next-pc-before-decoding" title="Link to this section">#</a></h3>
 <p>Fetch must choose the next <strong>pc</strong> (program counter, the address of the next instruction) in the same cycle it <em>starts</em> fetching the current one, before it knows whether that instruction is a branch. The pipeline always chose the next instruction in memory, so every taken branch and jump cost two flushed cycles. <code>loop_nest</code>, three nested loops, ran at 0.67 IPC, and a third of its cycles were lost to these flushes.</p>
@@ -226,16 +228,29 @@ offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 <p>In a test mode that replaces a quarter of all predictions with nonsense, the commit trace must not change. Because recovery hides every wrong prediction, a poor predictor would still pass every program, only more slowly, so the predictor's policy is checked by its own testbench.</p>
 <h3 id="results_1">Results<a class="heading-anchor" href="#results_1" title="Link to this section">#</a></h3>
 <figure class="figure">
-<a class="figure-link" href="img/branch.svg"><img alt="Wrong guesses per 1,000 instructions for each kernel, with no predictor, a 1-bit last-outcome predictor and 2-bit counters" src="img/branch.svg" width="330" height="193" loading="lazy" decoding="async"></a>
-<figcaption>Mispredictions per 1,000 instructions on the kernels with the most control flow, for three configurations of the in-order pipeline with a 2-way data cache and a 10-cycle memory: no predictor, a 64-entry BTB that predicts the last outcome (1 bit), and the same BTB with 2-bit counters. Each misprediction costs two cycles.</figcaption>
+<a class="figure-link" href="img/real_branch.svg"><img alt="Mispredictions per 1,000 instructions on nineteen real programs with no predictor, a 1-bit predictor and 2-bit counters; the means are 155, 61 and 54" src="img/real_branch.svg" width="670" height="211" loading="lazy" decoding="async"></a>
+<figcaption>Mispredictions per 1,000 instructions (MPKI) on the 19 Embench programs, for the in-order pipeline with no predictor, a 64-entry BTB that predicts the last outcome (1 bit), and the same BTB with 2-bit counters. Each misprediction costs two cycles. The last group is the arithmetic mean.</figcaption>
 </figure>
+<p><strong>The predictor makes the real programs 1.14x faster</strong>, and up to 1.35x (<code>edn</code>, signal processing). It removes two thirds of their mispredictions: from 155 per 1,000 instructions to 54, which lowers their cost from 17% of all cycles to 6%. The mispredictions that remain have two main sources.</p>
+<ul>
+<li><strong>Arithmetic done in software.</strong> 19% of conditional branches are still mispredicted, and on average half of those lie in the routines that multiply and divide. RV64I has no instructions for either, so the compiler calls a routine that works through a number bit by bit and branches on each bit. Those bits follow no pattern that a counter could learn.</li>
+<li><strong>A table that is too small.</strong> Of the jumps and returns, 36% are still mispredicted, in most cases because the instruction is no longer in the table: the programs contain more branches than its 64 entries, and another branch has taken the place. <code>nsichneu</code>, with its 21 KiB of code, is the extreme case. Each branch has been replaced by the time it comes round again, and the predictor achieves nothing at all. The other wrong jumps are almost all returns from a function that was last called from somewhere else.</li>
+</ul>
+<p><strong>The kernels show what a 2-bit counter can and cannot learn.</strong></p>
 <ul>
 <li><strong>Loop branches.</strong> <code>loop_nest</code> falls from <strong>4,607</strong> mispredictions to <strong>160</strong>, and its IPC rises from 0.67 to 0.98. The 160 are the loop exits (144 runs of the inner loop, 12 of the middle loop and one of the outer loop) plus three first encounters. The 1-bit predictor mispredicts <strong>314</strong> times, almost exactly twice as often, as the argument above predicts.</li>
-<li><strong>Alternating branches.</strong> <code>branch_alt</code> contains a branch that alternates between taken and not taken, 2,500 times. The 1-bit predictor mispredicts it every time (2,501 mispredictions in the kernel, 50.0% of its branches). The 2-bit counter mispredicts it about half the time (1,252 in the kernel, 25.0% of its branches). Learning the pattern requires a predictor that records history, which was left out of scope deliberately.</li>
-<li><strong>Jumps.</strong> Without a predictor, <code>calls</code> mispredicts all 9,601 of its jumps. The BTB leaves 1,611, almost all of them returns from the one function that is called from two places, whose return address alternates. IPC goes from 0.50 to 0.84.</li>
-<li><strong>Real programs.</strong> The 2-bit predictor makes them <strong>1.14x faster</strong> on average and up to 1.35x (<code>edn</code>, signal processing). Their branches are less regular than a loop's: on average 19% are still mispredicted, against 23% with the 1-bit predictor.</li>
-<li><strong>Memory-bound kernels.</strong> <code>array_sum</code> improves only from 0.40 to 0.43 IPC, because its time goes to cache misses.</li>
+<li><strong>Alternating branches.</strong> <code>branch_alt</code> contains a branch that alternates between taken and not taken, 2,500 times. The 1-bit predictor mispredicts it every time and the 2-bit counter about half the time. Learning the pattern requires a predictor that records history, which was left out of scope deliberately.</li>
+<li><strong>Returns.</strong> <code>calls</code> still mispredicts 1,611 of its 9,601 jumps, almost all of them returns from the one function that is called from two places, whose return address alternates.</li>
 </ul>
+<details>
+<summary>Deep dive: mispredictions, kernel by kernel</summary>
+<figure class="figure">
+<a class="figure-link" href="img/branch.svg"><img alt="Wrong guesses per 1,000 instructions for each kernel, with no predictor, a 1-bit last-outcome predictor and 2-bit counters" src="img/branch.svg" width="330" height="193" loading="lazy" decoding="async"></a>
+<figcaption>Mispredictions per 1,000 instructions on the kernels with the most control flow, for the same three configurations.</figcaption>
+</figure>
+<p>In numbers, the 1-bit predictor makes 2,501 mispredictions on <code>branch_alt</code> (50.0% of its branches) and the 2-bit counter 1,252 (25.0%). On <code>calls</code>, IPC goes from 0.50 to 0.84. <code>array_sum</code> improves only from 0.40 to 0.43 IPC, because its time goes to cache misses.</p>
+<p>The sources of the real programs' mispredictions were found by replaying each program's branches through a software model of the predictor. The model mispredicts exactly as many branches as the hardware does, on all 19 programs.</p>
+</details>
 <h2 id="phase-5-prefetching">Phase 5: prefetching<a class="heading-anchor" href="#phase-5-prefetching" title="Link to this section">#</a></h2>
 <h3 id="the-idea-fetch-the-next-line-before-it-is-asked-for">The idea: fetch the next line before it is asked for<a class="heading-anchor" href="#the-idea-fetch-the-next-line-before-it-is-asked-for" title="Link to this section">#</a></h3>
 <p><code>array_sum</code> misses once per line, in order, for its whole run. A pattern this regular can be anticipated. <strong>Prefetching</strong> fetches a line before the program asks for it. Two prefetchers were built:</p>
@@ -348,15 +363,29 @@ offset = 0b01000  = 8        -&gt; byte 8 of the line, its second doubleword
 </details>
 <h3 id="results_2">Results<a class="heading-anchor" href="#results_2" title="Link to this section">#</a></h3>
 <figure class="figure">
-<a class="figure-link" href="img/prefetch.svg"><img alt="Cycles relative to no prefetching, for next-line and stride prefetchers, on the kernels that change by more than 3%" src="img/prefetch.svg" width="330" height="193" loading="lazy" decoding="async"></a>
-<figcaption>Cycles with a next-line prefetcher and with a stride prefetcher for data, relative to the same machine without prefetching (in-order pipeline, 2-way data cache, 2-bit predictor, 10-cycle memory), for the kernels whose cycle count changes by more than 3%. Values below 1.00 are faster.</figcaption>
+<a class="figure-link" href="img/real_prefetch.svg"><img alt="Cycles relative to no prefetching on nineteen real programs, for next-line and stride prefetchers; the geometric means are 0.97 and 0.95" src="img/real_prefetch.svg" width="670" height="211" loading="lazy" decoding="async"></a>
+<figcaption>Cycles on the 19 Embench programs with a next-line prefetcher and with a stride prefetcher for data, relative to the same machine without prefetching (in-order pipeline, 2-way data cache, 2-bit predictor, 10-cycle memory). Values below 1.00 are faster; gmean is the geometric mean.</figcaption>
 </figure>
+<p><strong>The prefetchers make the real programs 1.05x faster on average.</strong> That is less than one might expect, and the reasons are instructive.</p>
 <ul>
-<li><strong>Accuracy is not timeliness.</strong> With next-line prefetching, <code>array_sum</code> drops from <strong>4,608</strong> data misses to <strong>9</strong>. Its prefetches are <strong>99.8% accurate</strong> and <strong>0% timely</strong>: the loop consumes a line about every 11 cycles and a line takes 12 cycles to arrive, so a prefetch issued one line ahead is always still in transit when it is needed. It helps nonetheless, since a partial wait is shorter than a full miss. The stride prefetcher, asking four lines ahead, is 100% timely, and <code>array_sum</code> goes from <strong>0.43 to 0.74 IPC</strong>.</li>
-<li><strong>A wrong prefetcher is worse than none.</strong> <code>stride_walk</code> reads one doubleword every 64 bytes, so the next line is never wanted. The next-line prefetcher fetches it anyway, 7,680 times at 0% accuracy, and the kernel becomes <strong>46% slower</strong>, because every real miss waits behind a useless fetch. The stride prefetcher learns the 64-byte step and takes the kernel from 0.23 to 0.31 IPC.</li>
-<li><strong>Without a pattern, there is nothing to prefetch.</strong> On <code>list_walk</code> each next address is stored <em>in</em> the data. The next-line prefetcher is 7% accurate and costs 17%; the stride prefetcher finds no repeating stride, issues nothing and costs nothing.</li>
-<li><strong>Real programs gain less, and mostly from instructions.</strong> The two prefetchers together are worth <strong>1.05x</strong> on average. The best case, 1.46x on <code>nettle-sha256</code>, comes from prefetching its long straight-line code. The worst case for next-line prefetching is <code>nettle-aes</code>, whose table lookups are scattered: it takes 18% longer, while the stride prefetcher, which stays silent there, avoids the loss.</li>
+<li><strong>Most of the gain is in fetching instructions.</strong> Code is usually sequential, so the next line is a good guess. The best case, 1.46x, is <code>nettle-sha256</code>, whose long straight-line code goes from 11,890 instruction misses to 347.</li>
+<li><strong>Most of these prefetches arrive late.</strong> On average, instruction misses fall to 34% of their former number, but the time spent waiting for instructions only to 76%. A line holds eight instructions, about eight cycles of work, and takes 12 cycles to arrive. The next line is therefore usually still in transit when it is needed.</li>
+<li><strong>Useless prefetches cost time.</strong> Only one line can be in transit, so a real miss has to wait behind a wrong guess. <code>qrduino</code>, whose code jumps about, spends 1.6 times as long waiting for instructions and becomes 4% slower. <code>nettle-aes</code> reads scattered table entries: next-line prefetching makes it 18% slower, while the stride prefetcher finds no pattern, stays silent and avoids the loss.</li>
+<li><strong>The stride prefetcher pays on arrays.</strong> On <code>matmult-int</code>, a matrix multiplication, it cuts data misses from 5,057 to 1,849. The next-line prefetcher raises them to 6,464, because a walk down a column skips over the next line.</li>
 </ul>
+<p><strong>The kernels isolate each of these effects.</strong></p>
+<ul>
+<li><strong>Accurate but late.</strong> With next-line prefetching, <code>array_sum</code> drops from <strong>4,608</strong> data misses to <strong>9</strong>. Its prefetches are <strong>99.8% accurate</strong> and <strong>0% timely</strong>: the loop consumes a line about every 11 cycles and a line takes 12 cycles to arrive. It helps nonetheless, since a partial wait is shorter than a full miss. The stride prefetcher, asking four lines ahead, is 100% timely, and <code>array_sum</code> goes from <strong>0.43 to 0.74 IPC</strong>.</li>
+<li><strong>Wrong every time.</strong> <code>stride_walk</code> reads one doubleword every 64 bytes, so the next line is never wanted. The next-line prefetcher fetches it anyway, 7,680 times, and the kernel becomes <strong>46% slower</strong>. The stride prefetcher learns the 64-byte step and takes it from 0.23 to 0.31 IPC.</li>
+<li><strong>Nothing to learn.</strong> On <code>list_walk</code> each next address is stored <em>in</em> the data. The next-line prefetcher is 7% accurate and costs 17%; the stride prefetcher issues nothing and costs nothing.</li>
+</ul>
+<details>
+<summary>Deep dive: prefetching, kernel by kernel</summary>
+<figure class="figure">
+<a class="figure-link" href="img/prefetch.svg"><img alt="Cycles relative to no prefetching, for next-line and stride prefetchers, on the kernels that change by more than 3%" src="img/prefetch.svg" width="330" height="193" loading="lazy" decoding="async"></a>
+<figcaption>The same comparison on the kernels whose cycle count changes by more than 3%.</figcaption>
+</figure>
+</details>
 <p>Accuracy alone is therefore not enough: a prefetch must also be issued early enough to cover the memory latency.</p>
 <p>One kind of waiting remains. In <code>miss_indep</code>, each iteration has one load that misses and eight instructions that do not depend on it, and the in-order pipeline still stalls on every miss.</p>
 <h2 id="phase-6-out-of-order-execution">Phase 6: out-of-order execution<a class="heading-anchor" href="#phase-6-out-of-order-execution" title="Link to this section">#</a></h2>
@@ -501,7 +530,7 @@ xori a2, a2, 0x55
 <p>Discarding means emptying the ROB, the reservation stations, the load/store queue and fetch, and clearing the RAT, so that every register maps to the architectural register file again. Nothing younger than the head has written a register, memory or a CSR, so there is nothing to undo. An instruction that faults on a wrong path never reaches the head and so never traps. The predictor is trained from the head as instructions retire. CSR instructions and <code>mret</code> are serialised: each is dispatched only into an empty ROB and retires before anything else is dispatched.</p>
 </details>
 <h3 id="results_3">Results<a class="heading-anchor" href="#results_3" title="Link to this section">#</a></h3>
-<p>With the same caches, predictor and prefetchers, replacing the in-order core with the 32-entry out-of-order core makes the kernels <strong>1.03x faster</strong> on average and the real programs <strong>slightly slower</strong>: 0.99x, with 15 of the 19 losing.</p>
+<p>With the same caches, predictor and prefetchers, replacing the in-order core with the 32-entry out-of-order core makes the real programs <strong>slightly slower</strong>: 0.99x on average, with 15 of the 19 losing. The kernels become <strong>1.03x faster</strong>.</p>
 <p>The gain is small for a structural reason. This core still dispatches <strong>one</strong> instruction per cycle and retires <strong>one</strong>, so it can never exceed 1.00 IPC, and the in-order pipeline already comes close whenever nothing stalls it. Out-of-order execution removes waiting; it does not remove work.</p>
 <p>The loss has a specific cause: <strong>mispredictions cost more</strong>. A misprediction is repaired when the branch retires, about one cycle later than the pipeline repairs it. In the alternating-branch kernel <code>branch_alt</code> that is 1,252 extra cycles for 1,253 mispredictions, and on the real programs that lose, the median is 0.9 extra cycles per misprediction. In exchange, the core can hide only waits for data, and the real programs spend just 7% of their cycles on those. Where there is more to hide, it wins: 1.26x on <code>nettle-aes</code>, which spends half its time waiting for data, and 1.12x on <code>crc32</code>.</p>
 <p>The kernels show the two sides separately:</p>
@@ -595,7 +624,17 @@ xori a2, a2, 0x55
 </figure>
 <p>On the real programs, the finished machine is <strong>10.2x faster</strong> than where this part started.</p>
 <p><strong>The memory system contributed more than all of the changes to the core.</strong> Caches alone gave a factor of 6.8 on the real programs. Out-of-order execution and the second slot <em>together</em> give 1.23x over the in-order pipeline on the same machine. Out-of-order execution alone does not pay for itself, but it is what lets the second slot be used: it looks past a waiting instruction for work that is ready.</p>
-<p><strong>What is left is mostly waiting for instructions.</strong> On the in-order pipeline with every improvement of Phases 3 to 5, the real programs spend 65% of their cycles finishing an instruction, <strong>21% waiting for the instruction cache</strong>, 7% waiting for the data cache and 7% on mispredictions. Their code simply does not fit in 1 KiB. The kernels, whose loops do fit, hide this almost completely.</p>
+<h3 id="where-the-remaining-cycles-go">Where the remaining cycles go<a class="heading-anchor" href="#where-the-remaining-cycles-go" title="Link to this section">#</a></h3>
+<figure class="figure">
+<a class="figure-link" href="img/real_cycles.svg"><img alt="Share of cycles spent finishing instructions, waiting for instructions, waiting for data, on mispredictions and on load-use stalls, for nineteen real programs and their mean" src="img/real_cycles.svg" width="670" height="309" loading="lazy" decoding="async"></a>
+<figcaption>Where the cycles of the 19 Embench programs go on the in-order pipeline with every improvement of Phases 3 to 5. Finishing: an instruction completes. Load-use: waiting one cycle for a loaded value. Rows can slightly exceed 100%, because two causes can share a cycle.</figcaption>
+</figure>
+<p>This breakdown explains most of the results above. On average, 65% of the cycles finish an instruction. The rest are waits:</p>
+<ul>
+<li><strong>21% for instructions.</strong> Real code runs to several KiB and the instruction cache holds one. This is the largest loss, and the kernels, whose loops fit in the cache, hide it almost completely.</li>
+<li><strong>7% for data.</strong> That is why the second way and one-wide out-of-order execution, both of which address data waits, change so little here. The exceptions confirm it: <code>nettle-aes</code> spends 52% of its cycles waiting for data, and it is the program that gains most from out-of-order execution.</li>
+<li><strong>7% on mispredictions</strong>, a large part of them in software multiplication and division.</li>
+</ul>
 <details>
 <summary>Deep dive: each step, on kernels and on real programs</summary>
 <p>Each step is cycles before divided by cycles after (geometric means, with the best and worst real program):</p>
@@ -663,7 +702,7 @@ xori a2, a2, 0x55
 </tbody>
 </table>
 </div>
-<p>The middle steps are worth more on the kernels because several kernels exist to show one of them at its best: <code>conflict</code> alone gains 3.6x from the second way. One property of the processor also shapes the real-program numbers. It has no multiply, divide or floating-point instructions, so the compiler replaces them with library routines full of branches, which makes these programs branchier than they would be on most processors.</p>
+<p>The middle steps are worth more on the kernels because several kernels exist to show one of them at its best: <code>conflict</code> alone gains 3.6x from the second way. One property of the processor also shapes the real-program numbers. It has no multiply, divide or floating-point instructions, so the compiler replaces them with library routines full of branches. That makes these programs branchier, and lighter on data, than they would be on most processors.</p>
 </details>
 <p>This result changed the project's direction. Instead of adding further components, the rest of the project takes the cache apart and asks, for every decision inside it, which choice is better, and under what conditions.</p>
 <h2 id="whats-next-catch-22">What's next: Catch-22<a class="heading-anchor" href="#whats-next-catch-22" title="Link to this section">#</a></h2>
