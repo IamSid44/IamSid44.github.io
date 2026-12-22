@@ -17,7 +17,7 @@
     {
       "title": "Catch-22: when the obvious fix backfires",
       "url": "blog/cache-22-part-3/",
-      "description": "Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.",
+      "description": "Cache policies, a second-level cache and 903 sweep runs: what each cache design choice is worth, why the answer depends on the program, and how 198 planted bugs tested the checks themselves.",
       "series": "Cache-22: building an out-of-order RISC-V processor",
       "part": 3
     }

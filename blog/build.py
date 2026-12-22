@@ -428,7 +428,7 @@ def render_index(posts: list[Post]) -> str:
     if not sections:
         sections.append('\n      <p class="index-empty">Nothing published yet.</p>')
 
-    description = "Long-form notes on processors, caches, accelerators and the systems around them."
+    description = "Blog posts by Siddarth Gottumukkula."
     og = {
         "og:type": "website",
         "og:site_name": AUTHOR,
@@ -447,7 +447,6 @@ def render_index(posts: list[Post]) -> str:
     <header class="post-head">
       <p class="label">Blogs</p>
       <h1 class="post-title">Notes from the bench</h1>
-      <p class="post-dek">{e(description)}</p>
     </header>
 {"".join(sections)}
   </main>

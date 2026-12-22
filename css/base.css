@@ -138,11 +138,6 @@ button {
   font-size: var(--t-xl);
   letter-spacing: -0.025em;
 }
-.section-head p {
-  font-size: var(--t-sm);
-  color: var(--muted);
-  line-height: 1.55;
-}
 .section-body {
   min-width: 0;
 }

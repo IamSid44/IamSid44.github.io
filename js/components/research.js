@@ -20,7 +20,6 @@ function publication(pub, selfName) {
       <p class="pub-meta">
         <span class="label pub-venue">${pub.venue_short}</span>
         <span class="label">${pub.type}</span>
-        <span class="label">${pub.role}</span>
       </p>
       <h3 class="pub-title">${pub.title}</h3>
       ${authorLine(pub, selfName)}

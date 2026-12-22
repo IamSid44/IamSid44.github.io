@@ -51,7 +51,7 @@
       "degree": "B.Tech (Honors) in Electronics and Communication Engineering",
       "start": "2023",
       "end": "2027",
-      "grade": "CGPA 9.68/10",
+      "grade": "CGPA 9.63/10",
       "notes": [
         "Dean's List: top 5% of the department, awarded in every semester to date"
       ]
@@ -112,7 +112,6 @@
         "Amit Ranjan Trivedi",
         "Priyesh Shukla"
       ],
-      "role": "First author",
       "venue": "IEEE Computer Society Annual Symposium on VLSI (ISVLSI)",
       "venue_short": "IEEE ISVLSI 2026",
       "year": 2026,
@@ -159,7 +158,6 @@
       "id": "probcims",
       "title": "ProbCIMs: Compute-in-Memory Paradigms for Robust and Efficient Probabilistic Computing & AI",
       "authors": null,
-      "role": "Co-author",
       "venue_short": "IEEE ICEDGE 2025",
       "year": 2025,
       "type": "Conference paper",
@@ -585,7 +583,6 @@
     }
   ],
   "coursework": {
-    "note": "Advanced NLP and Distributed Systems are in progress (Monsoon 2026)",
     "hardware": [
       "Hardware for AI",
       "Intro to Processor Architecture",

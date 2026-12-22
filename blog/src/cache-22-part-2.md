@@ -340,12 +340,6 @@ Discarding means emptying the ROB, the reservation stations, the load/store queu
 
 </details>
 
-<div class="callout callout-warn" markdown>
-
-**Pitfall: a directed test that tested nothing.** A planted bug let a load overtake an older store whose address was not yet known, and no test failed, although a directed test checked exactly that case. The test made the store's address "late" with a chain of additions, but on a core that dispatches one instruction per cycle such a chain keeps pace with everything behind it. On this core only a cache miss makes a value late, and new checks built on a missing load caught the bug.
-
-</div>
-
 ### Results
 
 With the same caches, predictor and prefetchers, replacing the in-order core with the 32-entry out-of-order core makes the kernels **1.03x faster** on average (geometric mean over the fifteen kernels).

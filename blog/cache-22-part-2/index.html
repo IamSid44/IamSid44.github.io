@@ -496,9 +496,6 @@ xori a2, a2, 0x55
 </div>
 <p>Discarding means emptying the ROB, the reservation stations, the load/store queue and fetch, and clearing the RAT, so that every register maps to the architectural register file again. Nothing younger than the head has written a register, memory or a CSR, so there is nothing to undo. An instruction that faults on a wrong path never reaches the head and so never traps. The predictor is trained from the head as instructions retire. CSR instructions and <code>mret</code> are serialised: each is dispatched only into an empty ROB and retires before anything else is dispatched.</p>
 </details>
-<div class="callout callout-warn">
-<p><strong>Pitfall: a directed test that tested nothing.</strong> A planted bug let a load overtake an older store whose address was not yet known, and no test failed, although a directed test checked exactly that case. The test made the store's address "late" with a chain of additions, but on a core that dispatches one instruction per cycle such a chain keeps pace with everything behind it. On this core only a cache miss makes a value late, and new checks built on a missing load caught the bug.</p>
-</div>
 <h3 id="results_3">Results<a class="heading-anchor" href="#results_3" title="Link to this section">#</a></h3>
 <p>With the same caches, predictor and prefetchers, replacing the in-order core with the 32-entry out-of-order core makes the kernels <strong>1.03x faster</strong> on average (geometric mean over the fifteen kernels).</p>
 <p>The gain is small for a structural reason. This core still dispatches <strong>one</strong> instruction per cycle and retires <strong>one</strong>, so it can never exceed 1.00 IPC, and the in-order pipeline already comes close whenever nothing stalls it. Out-of-order execution removes waiting; it does not remove work.</p>

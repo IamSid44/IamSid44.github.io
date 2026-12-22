@@ -298,7 +298,7 @@ At the booth, the processor records three facts in **control and status register
 
 Spoiler: the obvious answer is wrong.
 
-The obvious answer is the last stage, WB, and that was the first plan. But **stores write memory in MEM**, one stage before the end. With the booth in WB, a store right behind the faulting instruction would be in MEM, *already writing memory*. No clean cut.
+The obvious answer is the last stage, WB. But **stores write memory in MEM**, one stage before the end. With the booth in WB, a store right behind the faulting instruction would be in MEM, *already writing memory*. No clean cut.
 
 So the booth goes in **MEM**, the first stage that changes anything besides registers. When an instruction reaches MEM, every older one is in WB or gone, and every younger one is in IF, ID or EX, where nothing has changed yet. CSR reads and writes and `mret` happen in MEM too, so they all stay in program order without extra logic.
 
@@ -323,13 +323,7 @@ The older one, always. The younger one's problem just sits on its ticket until M
 
 </details>
 
-The directed test `traps.S` checks that each of its 20 traps reports the right address and cause, and `precise.S` makes 18 checks of what must **not** happen: a store, a register write and a CSR write right behind a faulting instruction must leave no trace. Of 1,000 random programs, 500 used the generator's fault-injection mode; together they executed 1.74 million instructions and 47,035 traps, all matching the golden model, and the mutation check grew to 30 planted bugs (for example, a trap that doesn't squash the instruction behind it), all caught. The golden model also needed one fix in this phase: it had been reporting its `minstret` register as its instruction count, which gave the test harness a wrong time limit for programs that wrote that register.
-
-<div class="callout callout-warn" markdown>
-
-**Pitfall.** A pipeline can get the final answer right and still be imprecise (say, a leaked store that writes the value already there). Hence the checks of what must *not* happen, and a handler in the random programs that folds `mcause`, `mtval` and `mepc` into a checksum.
-
-</div>
+The directed test `traps.S` checks that each of its 20 traps reports the right address and cause, and `precise.S` makes 18 checks of what must **not** happen: a store, a register write and a CSR write right behind a faulting instruction must leave no trace. Of 1,000 random programs, 500 used the generator's fault-injection mode; together they executed 1.74 million instructions and 47,035 traps, all matching the golden model, and the mutation check grew to 30 planted bugs (for example, a trap that doesn't squash the instruction behind it), all caught. The trap handler in the random programs also folds `mcause`, `mtval` and `mepc` into a checksum, so a wrong cause or address changes the final result.
 
 ### What we measured
 

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Catch-22: when the obvious fix backfires · Siddarth Gottumukkula</title>
-  <meta name="description" content="Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.">
+  <meta name="description" content="Cache policies, a second-level cache and 903 sweep runs: what each cache design choice is worth, why the answer depends on the program, and how 198 planted bugs tested the checks themselves.">
   <meta name="author" content="Siddarth Gottumukkula">
   <link rel="canonical" href="https://iamsid44.github.io/blog/cache-22-part-3/">
 
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="Siddarth Gottumukkula">
   <meta property="og:title" content="Catch-22: when the obvious fix backfires">
-  <meta property="og:description" content="Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.">
+  <meta property="og:description" content="Cache policies, a second-level cache and 903 sweep runs: what each cache design choice is worth, why the answer depends on the program, and how 198 planted bugs tested the checks themselves.">
   <meta property="og:url" content="https://iamsid44.github.io/blog/cache-22-part-3/">
   <meta property="og:image" content="https://iamsid44.github.io/blog/cache-22-part-3/img/anomalies.png">
   <meta property="og:image:alt" content="Catch-22: when the obvious fix backfires">
@@ -19,7 +19,7 @@
   <meta property="article:author" content="Siddarth Gottumukkula">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Catch-22: when the obvious fix backfires">
-  <meta name="twitter:description" content="Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.">
+  <meta name="twitter:description" content="Cache policies, a second-level cache and 903 sweep runs: what each cache design choice is worth, why the answer depends on the program, and how 198 planted bugs tested the checks themselves.">
   <meta name="twitter:image" content="https://iamsid44.github.io/blog/cache-22-part-3/img/anomalies.png">
   <meta property="og:image:width" content="1340">
   <meta property="og:image:height" content="328">
@@ -55,7 +55,7 @@
     <article class="post">
       <header class="post-head">
         <h1 class="post-title">Catch-22: when the obvious fix backfires</h1>
-        <p class="post-dek">Cache policies, a second-level cache and 903 sweep runs: where the textbook rules of thumb hold on average, where they fail, and how 198 planted bugs tested the checks themselves.</p>
+        <p class="post-dek">Cache policies, a second-level cache and 903 sweep runs: what each cache design choice is worth, why the answer depends on the program, and how 198 planted bugs tested the checks themselves.</p>
       <nav class="series" aria-label="Series: Cache-22: building an out-of-order RISC-V processor">
         <p class="label">Part 3 of 3 · Cache-22: building an out-of-order RISC-V processor</p>
         <ol>
@@ -67,14 +67,14 @@
       <div class="post-body">
 <h2 id="previously-on-cache-22">Previously, on Cache-22<a class="heading-anchor" href="#previously-on-cache-22" title="Link to this section">#</a></h2>
 <p>The series starts from a course project: a single-cycle (sequential) 64-bit RISC-V core, then a five-stage pipelined version of it, both supporting eight instructions. <a href="../cache-22-part-1/">Part 1</a> built verification infrastructure around that pipeline, extended it to the full RV64I instruction set and added precise exceptions. <a href="../cache-22-part-2/">Part 2</a> added caches, branch prediction, prefetching, out-of-order execution and a second instruction per cycle. Together these make the machine <strong>11.8x</strong> faster than the same pipeline with no caches, as a <strong>geometric mean</strong> over 15 kernels. (A geometric mean multiplies the ratios and takes the root, so a 2x speedup and a 2x slowdown cancel exactly.)</p>
-<p>This part asks a different question. A cache contains a dozen design choices: <strong>which option is actually best?</strong> The expectation was to confirm the rules of thumb. Several measurements contradicted them instead, and gave the project its name. In <em>Catch-22</em>, the obvious way out is blocked by the problem itself. Here, adding ways to a cache can add misses, and a second-level cache can evict the very line the program uses most.</p>
+<p>This part asks a different question. A cache contains a dozen design choices: <strong>which option is actually best?</strong> The answer often depends on the program, and that gave the project its name. In <em>Catch-22</em>, the obvious way out is blocked by the problem itself. Here, adding ways to a cache can add misses, and a second-level cache can evict the very line the program uses most.</p>
 <div class="callout callout-credit">
 <p><strong>Standing on the shoulders of giants.</strong> This whole project follows Prof. Onur Mutlu's <em>Digital Design and Computer Architecture</em> (DDCA) lectures at ETH Zürich, Spring 2025. Each lecture was watched before its phase started, and the design follows them closely. They are free: the <a href="https://safari.ethz.ch/ddca/spring2025/doku.php?id=start">course page</a>, the <a href="https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3">lecture playlist</a> and <a href="https://www.youtube.com/@OnurMutluLectures">the channel</a>. Two textbooks backed them up: Patterson and Hennessy's <em>Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition</em>, and Harris and Harris's <em>Digital Design and Computer Architecture, RISC-V Edition</em>.</p>
 </div>
 <p>The cache organisation from Part 2 (32-byte lines, sets and ways, direct-mapped and set-associative caches) and the checking from Part 1 (the golden model and its commit trace) are used throughout. Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.</p>
 <h2 id="phase-8-every-choice-becomes-a-knob">Phase 8: every choice becomes a knob<a class="heading-anchor" href="#phase-8-every-choice-becomes-a-knob" title="Link to this section">#</a></h2>
 <p>The cache of Phase 3 fixed each of its design choices without comparing the alternatives. Phase 8 turns each one into a parameter, so that two machines differ in <strong>exactly one thing</strong> and run the same kernels.</p>
-<p><strong>Which line leaves the shelf?</strong> When a set is full, one line must leave: the <strong>victim</strong>. The rule that picks it is the <strong>replacement policy</strong>. Four were built:</p>
+<p><strong>Which line leaves the shelf?</strong> A line (also called a <strong>block</strong>) is the smallest unit a cache moves: its 32 bytes arrive together and leave together. The choice is therefore among the lines of one <em>set</em>, never among parts of a line. When a set is full, one of its lines must leave: the <strong>victim</strong>. The rule that picks it is the <strong>replacement policy</strong>. Four were built:</p>
 <ul>
 <li><strong>LRU (least recently used):</strong> evict the line unused for longest. Return the book you haven't opened in ages.</li>
 <li><strong>FIFO (first in, first out):</strong> evict the line that arrived first, however busy it is. Return the oldest book on the shelf, even if you read it this morning.</li>
@@ -145,11 +145,6 @@ R 4460               the line is requested from memory
 I 4460               ... and installed
 </code></pre>
 <p>A small Python model of the cache replays the log. <em>What the cache was asked</em> comes from the log; <em>what it decided</em> is checked: the right victim, dirty exactly when it should be, the right writes reaching memory in the right order.</p>
-<p>Its first finds were two flaws that had never changed a result:</p>
-<ul>
-<li><strong>A hit and a new line arriving in the same set in the same cycle</strong> left the hit line looking older than it was. That flaw had been in the Phase 3 cache all along, invisible with two ways, through five phases of tests.</li>
-<li><strong>An unknown address from an idle core</strong> leaked into the replacement logic, after which the cache always evicted way 0. Every program still passed.</li>
-</ul>
 <div class="callout callout-tip">
 <p><strong>Note.</strong> A test only sees what it compares. The commit trace compares <em>what</em> was computed; the event log compares <em>how</em>. Wherever "correct but slow" is a possible bug, a check is needed that knows what "fast" was supposed to look like.</p>
 </div>
@@ -163,7 +158,7 @@ I 4460               ... and installed
 <p><strong>Two kernels were written to separate the policies.</strong></p>
 <ul>
 <li><code>lru_fifo</code> uses three lines constantly, plus a fourth slot for lines used once each. LRU keeps the busy three and misses on 25.4% of accesses. FIFO evicts them in turn, because they have been there longest: 62.7%, and <strong>1.73 times the cycles</strong>.</li>
-<li><code>ways_plus_one</code> uses five lines in turn in a set that holds four. LRU always evicts exactly the line needed next and misses <strong>4,005 times in 4,005 accesses</strong>. Random misses 40.6% and needs <strong>0.60</strong> of the cycles. This is the set-thrashing case described in the lectures, measured on hardware.</li>
+<li><code>ways_plus_one</code> uses five lines in turn in a set that holds four. LRU always evicts exactly the line needed next and misses <strong>4,005 times in 4,005 accesses</strong>. Random misses 40.6% and needs <strong>0.60</strong> of the cycles. This is called <strong>set thrashing</strong>. Whether it says anything about LRU in general is taken up in Phase 10.</li>
 </ul>
 <details>
 <summary>Deep dive: why random misses about 40% on ways_plus_one</summary>
@@ -174,19 +169,19 @@ I 4460               ... and installed
 <ul>
 <li><code>store_hot</code> repeatedly writes two lines that never leave the cache. Write-back sends nothing to memory. Write-through sends 3,328 writes and takes <strong>1.99 times</strong> as long, because every store waits for memory. A four-entry write buffer brings that to 1.10, and merging to 1.00.</li>
 <li>With merging, <code>store_hot</code> <em>still</em> sends 3,013 writes, in the same time as write-back. <strong>What costs cycles is waiting, not the number of writes</strong>: the buffer drains while the processor continues.</li>
-<li><code>fill</code> writes a 16 KiB array end to end. Allocating reads all 1,026 lines only to overwrite them, so no-allocate should win. It doesn't: each of the 4,096 stores goes to memory alone, and the kernel is <em>slower</em> (1.14). With merging, the four stores to a line mostly leave as one write: <strong>0.42</strong> of the cycles. The textbook improvement only paid off once merging was added.</li>
+<li><code>fill</code> writes a 16 KiB array end to end. Allocating reads all 1,026 lines only to overwrite them, so no-allocate should win. It doesn't: each of the 4,096 stores goes to memory alone, and the kernel is <em>slower</em> (1.14). With merging, the four stores to a line mostly leave as one write: <strong>0.42</strong> of the cycles. No-allocate only paid off once merging was added.</li>
 </ul>
 <h2 id="phase-9-building-a-second-floor">Phase 9: building a second floor<a class="heading-anchor" href="#phase-9-building-a-second-floor" title="Link to this section">#</a></h2>
 <p><strong>The problem.</strong> A first-level cache must answer in one cycle, which keeps it small. Memory was made five times slower, <strong>50 cycles per line</strong>, and every miss became expensive.</p>
 <p><strong>The idea.</strong> A bigger, slower cache in between: the <strong>L2</strong>, 8 KiB, answering in 4 cycles, shared by the instruction and data caches (the two 1 KiB <strong>L1s</strong>). It's the very same cache module, used a third time. The library gets a storeroom in the basement: slower than your desk shelf, far faster than the walk down the street.</p>
-<p><strong>The difficulties.</strong> Two caches now share one, so a small <strong>arbiter</strong> takes turns between them. Its first version contained a combinational loop (a path of logic with no register in it): the simulator stopped advancing time altogether, and the test harness, which only limited simulated cycles, never stopped the run. It now limits real time too. The cache model now watches all three caches, and two <strong>invariants</strong> (properties checked inside the design itself, every cycle) make sure an inclusive hierarchy really is inclusive and the arbiter never passes over a waiting cache twice.</p>
+<p><strong>Sharing it.</strong> Two caches now share one, so a small <strong>arbiter</strong> takes turns between them. The cache model now watches all three caches, and two <strong>invariants</strong> (properties checked inside the design itself, every cycle) make sure an inclusive hierarchy really is inclusive and the arbiter never passes over a waiting cache twice.</p>
 <details>
 <summary>Deep dive: the line arbiter</summary>
 <p>Both L1s talk to the one L2 through a small arbiter.</p>
 <ul>
 <li><strong>Each request is registered.</strong> The arbiter holds each cache's outstanding request in a register and passes one request down at a time, keeping it there until the L2 answers.</li>
 <li><strong>Fairness.</strong> When both caches are waiting, the one that was not served last goes first. A simulation-only check stops the run if a waiting cache is ever passed over twice.</li>
-<li><strong>Why the register matters.</strong> A core's fetch request can depend, within the same cycle, on whether its data access was answered: the in-order pipeline holds fetch while the data port is not ready. Had the arbiter passed a request down in the cycle it arrived, the data side's answer would in turn depend on the fetch request, forming a loop with no register in it. That is what the first version did. So the L2's hit latency, measured from an L1's request, cannot be zero: of the measured machine's 4 cycles, one is spent in the arbiter's register and three in the L2.</li>
+<li><strong>Why the register matters.</strong> A core's fetch request can depend, within the same cycle, on whether its data access was answered: the in-order pipeline holds fetch while the data port is not ready. Had the arbiter passed a request down in the cycle it arrived, the data side's answer would in turn depend on the fetch request, forming a loop with no register in it. So the L2's hit latency, measured from an L1's request, cannot be zero: of the measured machine's 4 cycles, one is spent in the arbiter's register and three in the L2.</li>
 </ul>
 <p>Contention turned out to be small: on the in-order core, waiting for the other cache's turn takes at most 0.3% of the cycles of any kernel, since a pipeline waiting for data is not fetching.</p>
 </details>
@@ -196,16 +191,73 @@ I 4460               ... and installed
 <figcaption>Cycles per load (logarithmic scale) against working-set size for the <code>ws_walk</code> kernel, with first-level caches only, with an 8 KiB second-level cache, and with the same second-level cache made inclusive. 1 KiB first-level caches, memory latency 50 cycles.</figcaption>
 </figure>
 <p>The kernel <code>ws_walk</code> reads a block of memory of adjustable size, round and round. While the block fits the 1 KiB data cache, a load costs <strong>1 cycle</strong>. While it fits the 8 KiB L2, <strong>7</strong>. Beyond that, <strong>59</strong>. The steps sit exactly at the two cache sizes.</p>
-<p>The DDCA lectures (lecture 21) give the average access time of a hierarchy as <code>T1 = t1 + m1 × T2</code>: each level costs its own time, plus its miss rate times the cost of the level below. For loads, formula and measurement agree <strong>to two decimal places</strong> (1.00, 7.00, 59.00).</p>
+<p>Why 7, when the L2 answers in 4? The 4 cycles are only the L2's own time, from receiving a request to answering it. Around them, the L1 spends one cycle finding out that it missed and choosing a victim, and one cycle writing the arriving line into its own array. That makes 1 + 4 + 1 = <strong>6 cycles of waiting</strong>, after which the load hits in the L1 in its usual <strong>1 cycle</strong>.</p>
 <details>
 <summary>Deep dive: where 1, 7 and 59 come from</summary>
-<ul>
-<li>A hit in the L1: 1 cycle.</li>
-<li>A miss the L2 serves adds 6: 1 + 6 = 7.</li>
-<li>A miss the L2 also misses adds 52 more: 7 + 52 = 59.</li>
-<li>With no L2, a miss goes straight to memory: 53.</li>
-</ul>
-<p>The hierarchy testbench checks both penalties directly. For stores the formula leaves out the write-backs of dirty victims; adding those brings every kernel within 0.11 of a cycle.</p>
+<p>A load that misses in the L1 and hits in the L2, cycle by cycle:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Cycle</th>
+<th>What happens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>The L1 compares tags, finds a miss, and picks the victim</td>
+</tr>
+<tr>
+<td style="text-align: right;">2 to 5</td>
+<td>The L2's 4 cycles: one in the arbiter's register, three in the L2</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>The line arrives and is written into the L1</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>The load, which has been waiting, hits in the L1</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Every cache here is the same module, so the same two extra cycles (one before the request, one after the line arrives) appear on every miss, at either level:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Table">
+<table>
+<thead>
+<tr>
+<th>The line is found in</th>
+<th>Cycles</th>
+<th style="text-align: right;">Total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The L1</td>
+<td>1</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>The L2</td>
+<td>1 + (4 + 2)</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td>Memory, through the L2</td>
+<td>1 + (4 + 2) + (50 + 2)</td>
+<td style="text-align: right;">59</td>
+</tr>
+<tr>
+<td>Memory, with no L2</td>
+<td>1 + (50 + 2)</td>
+<td style="text-align: right;">53</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>These are the costs with nothing else in the way. Writing back a dirty victim first takes longer.</p>
 </details>
 <p><strong>What it bought:</strong> over all 21 kernels, <strong>0.57</strong> of the cycles of the L1-only machine (geometric mean), with <code>list_walk</code> and <code>memcpy</code> down to 0.30. <strong>What it cost:</strong> where nothing fits, the L2 is just an extra stop on the way to memory, so <code>array_sum</code> and <code>stride_walk</code> are 1.10 and 1.11 times <em>slower</em>.</p>
 <h3 id="inclusion">Inclusion<a class="heading-anchor" href="#inclusion" title="Link to this section">#</a></h3>
@@ -244,7 +296,7 @@ I 4460               ... and installed
 <li><strong>The model</strong> gives misses. The golden model records every load and store of a kernel once, and the list is replayed through cache simulators in milliseconds per configuration. It can even run the <strong>optimal policy</strong> (Belady's): evict the line whose next use is furthest in the future. No hardware can see the future, but a recorded list <em>is</em> the future.</li>
 <li><strong>The RTL</strong> gives cycles, on a grid of <strong>43 machines</strong>.</li>
 </ul>
-<p>The two engines are held together. In each of the <strong>903 RTL runs</strong> (43 machines × 21 kernels), the model runs on its own, knowing only the golden model's accesses, and must reproduce the hardware's counts of misses, evictions and writes exactly. The data side is compared in all 777 runs where the model applies (those without an inclusive L2) and the instruction side in all 903, and <strong>every counter agrees in every run</strong>: two independent implementations of every policy, one in Python and one in SystemVerilog. When the comparison was first run, the error was on the checking side: it had not accounted for an inclusive L2 taking lines from the instruction cache, and counted 5 misses where the hardware correctly had 293.</p>
+<p>The two engines are held together. In each of the <strong>903 RTL runs</strong> (43 machines × 21 kernels), the model runs on its own, knowing only the golden model's accesses, and must reproduce the hardware's counts of misses, evictions and writes exactly. The data side is compared in all 777 runs where the model applies (those without an inclusive L2) and the instruction side in all 903, and <strong>every counter agrees in every run</strong>: two independent implementations of every policy, one in Python and one in SystemVerilog.</p>
 <details>
 <summary>Deep dive: the optimal policy and the three kinds of miss</summary>
 <p><strong>Belady's optimal policy.</strong> On a miss in a full set, evict the line whose next use is furthest away, or that is never used again. The model computes it in two passes over the recorded sequence of line numbers: a backward pass notes, for every access, when the same line is next used; a forward pass then keeps each set's lines ordered by next use and evicts the furthest. No policy with the same sets and ways can miss less often.</p>
@@ -279,16 +331,17 @@ I 4460               ... and installed
 <a class="figure-link" href="img/sweep_size.svg"><img alt="Data-cache miss rate against cache size for direct-mapped, 2-, 4- and 8-way and fully associative caches" src="img/sweep_size.svg" width="330" height="210" loading="lazy" decoding="async"></a>
 <figcaption>Data-cache miss rate against cache size, from 256 bytes to 16 KiB, for direct-mapped, 2-, 4- and 8-way and fully associative caches, over all data accesses of the 15 sweep kernels together. LRU replacement, 32-byte lines; misses from the cache model.</figcaption>
 </figure>
-<p>On average, the textbook holds. Over all 15 sweep kernels together, the miss rate falls from <strong>50.9%</strong> at 256 bytes to <strong>9.7%</strong> at 16 KiB, and for small caches a second way is worth more than doubling the size: 1 KiB in two ways misses 34.6%, 2 KiB direct-mapped 40.0%. (The sweeps use the 15 kernels with at least 1,000 data accesses, a <em>different</em> 15 from those behind the 11.8x, so the two averages should not be compared.)</p>
-<p>Looked at in detail, however, the rules of thumb do not always hold.</p>
+<p>Over all 15 sweep kernels together, the miss rate falls from <strong>50.9%</strong> at 256 bytes to <strong>9.7%</strong> at 16 KiB, and for small caches a second way is worth more than doubling the size: 1 KiB in two ways misses 34.6%, 2 KiB direct-mapped 40.0%. (The sweeps use the 15 kernels with at least 1,000 data accesses, a <em>different</em> 15 from those behind the 11.8x, so the two averages should not be compared.)</p>
+<p>Individual kernels, however, can behave quite differently from the average.</p>
 <h2 id="the-catches-that-named-the-project">The catches that named the project<a class="heading-anchor" href="#the-catches-that-named-the-project" title="Link to this section">#</a></h2>
 <figure class="figure">
 <a class="figure-link" href="img/anomalies.svg"><img alt="Data-cache misses in three cases that contradict a rule of thumb" src="img/anomalies.svg" width="670" height="164" loading="lazy" decoding="async"></a>
 <figcaption>Data-cache misses counted by the cache model in three cases. First: <code>ways_plus_one</code> in a 1 KiB cache with 1, 2, 4 and 8 ways and fully associative. Second: <code>stride_walk</code> in a 16 KiB cache at the same associativities. Third: <code>ways_plus_one</code> in 8 sets × 4 ways under LRU, FIFO, pseudo-LRU, random and the optimal policy.</figcaption>
 </figure>
 <h3 id="catch-1-more-ways-more-misses">Catch #1: more ways, more misses<a class="heading-anchor" href="#catch-1-more-ways-more-misses" title="Link to this section">#</a></h3>
-<p><strong>Rule of thumb:</strong> more ways, fewer misses. <strong>Measured:</strong> <code>ways_plus_one</code> in a 1 KiB cache misses <strong>1,605</strong> times direct-mapped, <strong>2,405</strong> with two ways, <strong>4,005</strong> with four. Over all sweep kernels together, an 8 KiB cache misses more in four ways (17.2%) than direct-mapped (16.1%). And <strong>nine of the fifteen</strong> kernels have at least one step where adding ways adds misses.</p>
-<p><strong>Why:</strong> at a fixed size, more ways means <strong>fewer sets</strong>. Picture a car park with 32 single bays, repainted as 8 rows of 4. Cars that each had a private bay now compete for one row, and if five cars keep arriving for a four-car row, one is always left without a space.</p>
+<p><strong>The general trend is the expected one.</strong> Over all sweep kernels together, a 1 KiB cache misses 43.7% direct-mapped, 34.6% with two ways, 34.3% with four, 28.6% with eight and 28.3% fully associative. For a single program, though, the path down is not always smooth.</p>
+<p><strong>Measured:</strong> <code>ways_plus_one</code> in a 1 KiB cache misses <strong>1,605</strong> times direct-mapped, <strong>2,405</strong> with two ways, <strong>4,005</strong> with four, and then only <strong>5</strong> with eight ways or fully associative. <strong>Nine of the fifteen</strong> kernels have at least one step where adding ways adds misses. One of them, <code>incl_victim</code>, is large enough to show in the average: at 8 KiB, all kernels together miss more in four ways (17.2%) than direct-mapped (16.1%).</p>
+<p><strong>Why:</strong> the cache size is fixed, so more ways means <strong>fewer sets</strong>, and lines that used to sit in different sets now share one. Picture a car park with 32 single bays, repainted as 8 rows of 4. Cars that each had a private bay now compete for one row, and if five cars keep arriving for a four-car row, one is always left without a space. Repaint it as 4 rows of 8, and all five fit. Extra ways alone never hurt: if the number of <em>sets</em> stays the same and ways are added, LRU can only miss the same number of times or fewer.</p>
 <details>
 <summary>Deep dive: ways_plus_one worked out by hand</summary>
 <p><code>ways_plus_one</code> reads five evenly spaced lines, round and round. Which of them share a set depends on how many sets there are (1 KiB holds 32 lines of 32 bytes):</p>
@@ -327,25 +380,33 @@ I 4460               ... and installed
 <td>all five share an 8-way set, and fit</td>
 <td style="text-align: right;">5</td>
 </tr>
+<tr>
+<td>fully associative</td>
+<td style="text-align: right;">1</td>
+<td>everything shares the one 32-way set, and fits</td>
+<td style="text-align: right;">5</td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>Each step up in ways merges more lines into one set until it overflows.</p>
+<p>Each step up in ways merges more lines into one set. The set overflows until it is large enough to hold all five.</p>
 </details>
 <h3 id="catch-2-as-big-as-the-data-still-missing-every-time">Catch #2: as big as the data, still missing every time<a class="heading-anchor" href="#catch-2-as-big-as-the-data-still-missing-every-time" title="Link to this section">#</a></h3>
 <p><strong>Measured:</strong> <code>stride_walk</code> touches 512 lines (16 KiB) over and over. In a 16 KiB cache it misses on <strong>all 7,680 accesses</strong>, with one, two, four or eight ways. <strong>Fully associative</strong> (one big set: any line can go anywhere), it misses 512 times, once per line.</p>
 <p><strong>Why:</strong> it reads one value every 64 bytes, but lines are 32 bytes, so it only touches every <em>second</em> line, and every one of them lands in an even-numbered set. It's a hotel with a room for every guest, where the receptionist only hands out even-numbered rooms. Half the hotel sits empty while the guests keep evicting each other from the other half. That one kernel accounts for the whole gap between 9.7% and 2.9% at 16 KiB.</p>
-<h3 id="catch-3-random-beats-lru">Catch #3: random beats LRU<a class="heading-anchor" href="#catch-3-random-beats-lru" title="Link to this section">#</a></h3>
-<p><strong>Measured:</strong> over all 15 sweep kernels together, random replacement misses less often than LRU at <strong>every size from 512 bytes to 8 KiB</strong>.</p>
+<h3 id="catch-3-random-beats-lru-on-these-kernels">Catch #3: random beats LRU, on these kernels<a class="heading-anchor" href="#catch-3-random-beats-lru-on-these-kernels" title="Link to this section">#</a></h3>
+<p><strong>Measured:</strong> over all 15 sweep kernels together, random replacement misses less often than LRU at <strong>every size from 512 bytes to 8 KiB</strong>. So does pseudo-LRU. FIFO misses the most.</p>
 <figure class="figure">
 <a class="figure-link" href="img/sweep_repl.svg"><img alt="Data-cache miss rate under five replacement policies on the eight sweep kernels where they differ most" src="img/sweep_repl.svg" width="670" height="175" loading="lazy" decoding="async"></a>
 <figcaption>Data-cache miss rate under the optimal policy, LRU, FIFO, random and pseudo-LRU replacement, on the eight sweep kernels where the policies differ most. 1 KiB data cache of 8 sets × 4 ways; misses from the cache model. The optimal policy is a lower bound for every other policy.</figcaption>
 </figure>
-<p><strong>Why:</strong> LRU assumes that the line used longest ago will be needed last. For a loop over <strong>one line more than the set holds</strong>, that assumption is <em>exactly</em> wrong: the line used longest ago is precisely the one the loop needs next. Random cannot make that mistake every time.</p>
+<p><strong>Why LRU loses here:</strong> LRU assumes that the line used longest ago will be needed last. For a loop over <strong>one line more than the set holds</strong>, that assumption is <em>exactly</em> wrong: the line used longest ago is precisely the one the loop needs next. Implementing LRU completely only means making that wrong choice every time. Random cannot make it every time.</p>
+<p><strong>Why pseudo-LRU can beat full LRU:</strong> pseudo-LRU only approximates the order of use, so its victim is sometimes not the oldest line. Usually that is a small loss. When the oldest line is the wrong one to evict, it is a gain: <code>incl_victim</code>, which also keeps five lines busy in one four-line set, misses 1,505 times under pseudo-LRU and 2,006 under LRU. It is not a better policy in general. On <code>ways_plus_one</code> it misses 4,004 times against LRU's 4,005.</p>
+<p><strong>Is it the workload?</strong> Largely, yes. These kernels are short loops, each written to isolate one effect, and two of them (<code>ways_plus_one</code> and <code>incl_victim</code>) are LRU's worst case. On <code>ways_plus_one</code> alone, random saves 2,380 misses against LRU, more than its whole lead of 915 over all fifteen kernels at 1 KiB. On <code>lru_fifo</code>, where three lines are used constantly and the others rarely, the order reverses: LRU misses 1,958 times and random 4,419. The result therefore describes looping programs whose data slightly exceeds the cache. It does not show that random is the better policy for programs in general, which would need longer and more varied traces than these.</p>
 <details>
-<summary>Deep dive: is it only the two kernels built to break LRU?</summary>
-<p>At small sizes, yes: without <code>ways_plus_one</code> and <code>incl_victim</code>, LRU leads (misses relative to the optimal policy: 1.11 against random's 1.19 at 1 KiB). But at 4 and 8 KiB random leads even without them (1.24 against 1.32, and 1.25 against 1.36), because a loop over data slightly larger than the cache is the same trap on a bigger scale.</p>
-<p>Against the optimal policy, the four real policies miss <strong>1.22 to 1.37 times</strong> as often in 8 sets × 4 ways (LRU 1.25, FIFO 1.37, random 1.22, pseudo-LRU 1.23).</p>
+<summary>Deep dive: the comparison without the two worst-case kernels</summary>
+<p>Leaving out <code>ways_plus_one</code> and <code>incl_victim</code>, LRU leads at small sizes: its misses are 1.11 times those of the optimal policy at 1 KiB, against random's 1.19. At 4 and 8 KiB random still leads (1.24 against 1.32, and 1.25 against 1.36), because several of the remaining kernels sweep repeatedly over arrays slightly larger than the cache, which is the same trap on a bigger scale.</p>
+<p>With all fifteen kernels, in 8 sets × 4 ways, the four real policies miss <strong>1.22 to 1.37 times</strong> as often as the optimal one (LRU 1.25, FIFO 1.37, random 1.22, pseudo-LRU 1.23).</p>
 </details>
 <h3 id="catch-4-inclusions-cost-vanishes-at-16-kib">Catch #4: inclusion's cost vanishes at 16 KiB<a class="heading-anchor" href="#catch-4-inclusions-cost-vanishes-at-16-kib" title="Link to this section">#</a></h3>
 <p>The 15% from Phase 9 is not a constant. Over all 21 kernels, inclusion costs <strong>12% to 15%</strong> for L2 sizes up to 8 KiB, and then it disappears: <strong>1.01 at 16 KiB</strong>, 1.00 at 32 KiB. Lines taken back from the L1s fall from 845 at 8 KiB to 46 at 16 KiB.</p>
@@ -357,7 +418,7 @@ I 4460               ... and installed
 </details>
 <h2 id="checking-the-checks">Checking the checks<a class="heading-anchor" href="#checking-the-checks" title="Link to this section">#</a></h2>
 <p>Every number in this series rests on one assumption: that the tests would notice a broken processor. So the tests themselves were tested.</p>
-<p><strong>Mutation testing</strong> plants one realistic bug in the RTL (a missing forwarding path, a store that forgets to mark its line dirty, a pseudo-LRU tree pointing the wrong way), runs the tests, checks that something fails, then restores the code and plants the next. In total, <strong>198 bugs were planted, and all 198 were caught.</strong> A full run takes about four and a half hours.</p>
+<p><strong>Mutation testing</strong> plants one realistic bug in the RTL (a missing forwarding path, a store that forgets to mark its line dirty, a pseudo-LRU tree pointing the wrong way), runs the tests, checks that something fails, then restores the code and plants the next. In total, <strong>198 bugs were planted, and all 198 were caught.</strong></p>
 <figure class="figure">
 <a class="figure-link" href="img/planted_bugs.svg"><img alt="The planted bugs by area of the design, and by the check that first detected each one" src="img/planted_bugs.svg" width="330" height="351" loading="lazy" decoding="async"></a>
 <figcaption>The 198 bugs planted by the mutation check, shown by area of the design and by the check that detected each one. All 198 were detected; 52 changed no program's result.</figcaption>
@@ -391,11 +452,6 @@ I 4460               ... and installed
 </table>
 </div>
 <p>So <strong>52 of the 198 bugs change no program's result at all.</strong> A predictor that forgets its tags, a cache that evicts the wrong line, an L1 that keeps a line the L2 has evicted: all produce correct results, and all are bugs. Without the model, the invariants and the block testbenches, more than a quarter of the planted bugs would have gone undetected.</p>
-<p>Two findings from the mutation check:</p>
-<ul>
-<li><strong>The old Phase 3 flaw returned as a planted bug.</strong> "A hit forgotten when a line arrives in the same set" recreates exactly what the original cache did. Only the cache model catches it.</li>
-<li><strong>The tools needed checking too.</strong> One planted bug made the final memory checksum unknown, the regression script crashed reading it, and the mutation tool read the crashed script's silence as "no test failed". It looked like a gap in the tests; it was a gap in the tools.</li>
-</ul>
 <h2 id="gains-and-limits-side-by-side">Gains and limits, side by side<a class="heading-anchor" href="#gains-and-limits-side-by-side" title="Link to this section">#</a></h2>
 <p>Every component was measured twice: on a kernel written to show what it's for, and on kernels written to show where it does nothing.</p>
 <figure class="figure">
@@ -407,14 +463,18 @@ I 4460               ... and installed
 <figcaption>Cycles of each component on a kernel that does not benefit from it, relative to the same machine without that component (1.00: no change; higher is slower).</figcaption>
 </figure>
 <p>The best case is the L2 on <code>ws_walk</code> (3.75x), then a second cache way on <code>conflict</code> (3.64x). The limits run from no change at all (two-wide on <code>code_walk</code>, which only waits for instructions: 1.00) to 6.56 times the cycles (prefetchers above the L2 on <code>incl_victim</code>). None of those is a defect. Each is a component doing its job on a program that doesn't reward it.</p>
-<h2 id="what-we-didnt-build">What we didn't build<a class="heading-anchor" href="#what-we-didnt-build" title="Link to this section">#</a></h2>
-<p>Three more phases were planned in detail and never built:</p>
+<h2 id="future-work">Future work<a class="heading-anchor" href="#future-work" title="Link to this section">#</a></h2>
 <ul>
-<li><strong>Phase 11, making out-of-order pay</strong> (it was worth only 1.03x): repair a wrong branch guess when the branch executes rather than when it <strong>retires</strong> (becomes official, in program order), forward a store's data straight to a later load, and let several misses be in flight at once.</li>
-<li><strong>Phase 12, several cores</strong> sharing the L2, with an MSI protocol so their private caches never disagree about a line. This is what the inclusive L2 was really for.</li>
-<li><strong>Phase 13, atomics and shared data:</strong> instructions for locks, and a golden model that must be told which core got there first.</li>
+<li><strong>Faster recovery from mispredictions:</strong> redirect fetch when the branch executes rather than when it retires.</li>
+<li><strong>Store-to-load forwarding:</strong> hand a store's data straight to a later load that needs it.</li>
+<li><strong>Several misses in flight at once</strong>, so that the out-of-order core can overlap its waits for memory.</li>
+<li><strong>A fetch queue</strong>, so that instruction pairs can cross a cache line and dispatch is less tied to fetch.</li>
+<li><strong>History-based branch prediction</strong>, which can learn patterns such as an alternating branch.</li>
+<li><strong>Several cores</strong> sharing the inclusive L2, with an MSI protocol so that their private caches never disagree about a line.</li>
+<li><strong>Atomic instructions and shared data</strong>, with a golden model extended to programs whose cores communicate.</li>
+<li><strong>Longer and more varied workloads</strong>, to see how the cache results carry over from small kernels to realistic programs.</li>
+<li><strong>A more complete instruction set and system:</strong> multiply and divide, interrupts and virtual memory.</li>
 </ul>
-<p>Out of scope: multiply and divide, virtual memory, interrupts, and real silicon.</p>
 <h2 id="how-this-was-built">How this was built<a class="heading-anchor" href="#how-this-was-built" title="Link to this section">#</a></h2>
 <p>Everything after the original course project was built with Claude Code as an AI coding assistant. I set the direction and the rules: the instruction set, the tools, one feature per phase, simulation only, which DDCA lectures to follow, and where each component stops. I reviewed and committed every step. The assistant wrote much of the RTL, tools, tests and docs within those rules. What made that trustworthy is everything in "Checking the checks": a golden model that must agree on every instruction, 1,000 random programs, and 198 planted bugs that all had to be caught.</p>
 <h2 id="the-final-machine-at-a-glance">The final machine at a glance<a class="heading-anchor" href="#the-final-machine-at-a-glance" title="Link to this section">#</a></h2>
