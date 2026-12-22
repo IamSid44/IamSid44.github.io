@@ -17,7 +17,7 @@ This part asks a different question. A cache contains a dozen design choices: **
 
 <div class="callout callout-credit" markdown>
 
-**Standing on the shoulders of giants.** This whole project follows Prof. Onur Mutlu's *Digital Design and Computer Architecture* (DDCA) lectures at ETH Zürich, Spring 2025. Each lecture was watched before its phase started, and the design follows them closely. They are free: the [course page](https://safari.ethz.ch/ddca/spring2025/doku.php?id=start), the [lecture playlist](https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3) and [the channel](https://www.youtube.com/@OnurMutluLectures). Two textbooks backed them up: Patterson and Hennessy's *Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition*, and Harris and Harris's *Digital Design and Computer Architecture, RISC-V Edition*.
+**Standing on the shoulders of giants.** This whole project follows Prof. Onur Mutlu's *Digital Design and Computer Architecture* (DDCA) lectures at ETH Zürich, Spring 2025. The design follows them closely. They are free: the [course page](https://safari.ethz.ch/ddca/spring2025/doku.php?id=start), the [lecture playlist](https://www.youtube.com/playlist?list=PL5Q2soXY2Zi9Eo29LMgKVcaydS7V1zZW3) and [the channel](https://www.youtube.com/@OnurMutluLectures). Two textbooks backed them up: Patterson and Hennessy's *Computer Organization and Design: The Hardware/Software Interface, RISC-V Edition*, and Harris and Harris's *Digital Design and Computer Architecture, RISC-V Edition*.
 
 </div>
 
@@ -426,7 +426,7 @@ The best case is the L2 on `ws_walk` (3.75x), then a second cache way on `confli
 
 ## How this was built
 
-Everything after the original course project was built with Claude Code as an AI coding assistant. I set the direction and the rules: the instruction set, the tools, one feature per phase, simulation only, which DDCA lectures to follow, and where each component stops. I reviewed and committed every step. The assistant wrote much of the RTL, tools, tests and docs within those rules. What made that trustworthy is everything in "Checking the checks": a golden model that must agree on every instruction, 1,000 random programs, and 198 planted bugs that all had to be caught.
+Everything after the original course project was built with Claude Code as an AI coding assistant. I set the direction and the rules: the instruction set, the tools, one feature per phase, simulation only, which DDCA lectures to follow, and where each component stops. I reviewed every step. The assistant wrote much of the RTL, tools, tests and docs within those rules. What made that trustworthy is everything in "Checking the checks": a golden model that must agree on every instruction, 1,000 random programs, and 198 planted bugs that all had to be caught.
 
 ## The final machine at a glance
 
@@ -447,7 +447,5 @@ Everything after the original course project was built with Claude Code as an AI
 Three parts and eleven phases took a course project's eight-instruction pipeline to a two-wide out-of-order RV64I core with two levels of cache. Along the way the obvious choice repeatedly turned out to be the wrong one for some program: more ways meant more misses, a cache as large as the data missed on every access, random replacement beat LRU, out-of-order execution lost to a simple pipeline, and an inclusive L2 evicted the line the program used most. Each of those was visible only because it was measured, and credible only because the checks themselves were tested.
 
 **The main lesson:** every optimisation is a bet about the program, so it should be tested on the program that makes it lose.
-
-My thanks once more to Prof. Onur Mutlu, whose lectures this project followed from start to finish.
 
 The code and every number in this series are on GitHub: [github.com/IamSid44/Cache-22](https://github.com/IamSid44/Cache-22).

@@ -177,17 +177,17 @@
       ],
       "bullets": [
         "Grew an 8-instruction course pipeline into a 2-wide out-of-order RV64I core in SystemVerilog: Tomasulo scheduling with a reorder buffer, precise exceptions, branch prediction and prefetching, alongside an in-order 5-stage core.",
-        "Built a two-level cache hierarchy with every textbook choice a parameter (4 replacement policies, write and victim buffers, inclusive L2) and measured each step on 15 kernels: 11.8x over the cacheless pipeline, 6x of it from caches.",
+        "Built a two-level cache hierarchy with every textbook choice a parameter (4 replacement policies, write and victim buffers, inclusive L2) and measured each step on 19 real programs (Embench): 10.2x over the cacheless pipeline, 6.8x of it from caches; 11.8x on 15 hand-written kernels.",
         "Wrote the Python toolchain around it (assembler, golden-model simulator, random-program generator and cache model) and checked every core against it, commit by commit, on directed, random and benchmark programs."
       ],
       "key_numbers": [
         {
-          "value": "11.8x",
-          "label": "faster than the same pipeline without caches (geometric mean, 15 kernels)"
+          "value": "10.2x",
+          "label": "faster than the same pipeline without caches (geometric mean, 19 real programs)"
         },
         {
-          "value": "6x",
-          "label": "of that from the cache hierarchy alone"
+          "value": "6.8x",
+          "label": "of that from the first-level caches alone"
         }
       ],
       "repo_readme_extension": {
@@ -199,6 +199,7 @@
           "Out-of-order execution with a reorder buffer, then two instructions per cycle",
           "Cache replacement and write policies, write buffer, victim buffer, and a second cache level that is inclusive or not",
           "Sweeps of every cache parameter, compared against the optimal replacement policy",
+          "Measurements on real programs: Embench on the processor itself, and SPEC CPU traces through the cache model",
           "Assembler, golden-model simulator, random-program generator and cache model, all written in Python"
         ]
       },
