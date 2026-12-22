@@ -11,7 +11,7 @@ draft: false
 
 ## Previously, on Cache-22
 
-The series starts from a course project: a single-cycle (sequential) 64-bit RISC-V core, then a five-stage pipelined version of it, both supporting eight instructions. [Part 1](../cache-22-part-1/) built verification infrastructure around that pipeline, extended it to the full RV64I instruction set and added precise exceptions. [Part 2](../cache-22-part-2/) added caches, branch prediction, prefetching, out-of-order execution and a second instruction per cycle. Together these make the machine **11.8x** faster than the same pipeline with no caches, as a **geometric mean** over 15 kernels. (A geometric mean multiplies the ratios and takes the root, so a 2x speedup and a 2x slowdown cancel exactly.)
+The series starts from a course project: a single-cycle (sequential) 64-bit RISC-V core, then a five-stage pipelined version of it, both supporting eight instructions. [Part 1](../cache-22-part-1/) built verification infrastructure around that pipeline, extended it to the full RV64I instruction set and added precise exceptions. [Part 2](../cache-22-part-2/) added caches, branch prediction, prefetching, out-of-order execution and a second instruction per cycle. Together these make the machine **10.2x** faster than the same pipeline with no caches on 19 real programs, and 11.8x on 15 kernels, as **geometric means**. (A geometric mean multiplies the ratios and takes the root, so a 2x speedup and a 2x slowdown cancel exactly.)
 
 This part asks a different question. A cache contains a dozen design choices: **which option is actually best?** The answer often depends on the program, and that gave the project its name. In *Catch-22*, the obvious way out is blocked by the problem itself. Here, adding ways to a cache can add misses, and a second-level cache can evict the very line the program uses most.
 
@@ -21,7 +21,15 @@ This part asks a different question. A cache contains a dozen design choices: **
 
 </div>
 
-The cache organisation from Part 2 (32-byte lines, sets and ways, direct-mapped and set-associative caches) and the checking from Part 1 (the golden model and its commit trace) are used throughout. Everything runs in simulation, and every result is a count of clock cycles from a run that also produced the correct answer.
+The cache organisation from Part 2 (32-byte lines, sets and ways, direct-mapped and set-associative caches) and the checking from Part 1 (the golden model and its commit trace) are used throughout. Everything runs in simulation, and every cycle count comes from a run that also produced the correct answer.
+
+Three sets of programs appear in this part, because the answer depends on which one is asked:
+
+- the **kernels**, small programs written for this project, each to isolate one effect. They explain *why* something happens;
+- the **real programs** of Part 2: the 19 C programs of Embench 1.0, run on the processor itself;
+- **SPEC CPU traces**: recordings of the memory accesses of 49 large benchmarks (compilers, compression, physics, video encoding), from a [public collection](https://dpc3.compas.cs.stonybrook.edu/champsim-traces/speccpu/). They are far too big for this processor's memory, so they are replayed through a model of the cache, which gives miss rates but not cycles.
+
+All 19 programs are used, and the first trace in the collection of every benchmark, whatever they showed.
 
 ## Phase 8: every choice becomes a knob
 
@@ -117,6 +125,8 @@ LRU always evicts the line used longest ago, which in this loop is precisely the
 - With merging, `store_hot` *still* sends 3,013 writes, in the same time as write-back. **What costs cycles is waiting, not the number of writes**: the buffer drains while the processor continues.
 - `fill` writes a 16 KiB array end to end. Allocating reads all 1,026 lines only to overwrite them, so no-allocate should win. It doesn't: each of the 4,096 stores goes to memory alone, and the kernel is *slower* (1.14). With merging, the four stores to a line mostly leave as one write: **0.42** of the cycles. No-allocate only paid off once merging was added.
 
+**On the real programs, the same ranking with smaller gaps.** At this size FIFO takes the same cycles as LRU to within half a percent, and random 0.7% more. Write-through without a buffer takes **1.25 times** the cycles of write-back, a buffer brings that to 1.10, and merging to 1.00. No-allocate with merging gains 1%.
+
 ## Phase 9: building a second floor
 
 **The problem.** A first-level cache must answer in one cycle, which keeps it small. Memory was made five times slower, **50 cycles per line**, and every miss became expensive.
@@ -172,20 +182,20 @@ These are the costs with nothing else in the way. Writing back a dirty victim fi
 
 </details>
 
-**What it bought:** over all 21 kernels, **0.57** of the cycles of the L1-only machine (geometric mean), with `list_walk` and `memcpy` down to 0.30. **What it cost:** where nothing fits, the L2 is just an extra stop on the way to memory, so `array_sum` and `stride_walk` are 1.10 and 1.11 times *slower*.
+**What it bought:** **0.53** of the cycles of the L1-only machine on the real programs, every one of which gains, because the L2 also holds their code. Over all 21 kernels it is 0.57 (geometric means), with `list_walk` and `memcpy` down to 0.30. **What it cost:** where nothing fits, the L2 is just an extra stop on the way to memory, so `array_sum` and `stride_walk` are 1.10 and 1.11 times *slower*.
 
 ### Inclusion
 
 A hierarchy is **inclusive** if every line in an L1 is also in the L2. With several processors, that makes the L2 the one place that can answer "who has this line?". To keep the property, the L2 must take a line back from the L1s before evicting it (**back-invalidation**). Both versions were built.
 
-**The result:** inclusion costs **15%** on average (geometric mean over 21 kernels), and the line it keeps removing is often the one the program uses most.
+**The result:** inclusion costs **2.5%** on the real programs and **15%** on the kernels (geometric means), and the line it keeps removing is often the one the program uses most.
 
 The L2 only hears about a line when an L1 *misses* on it. Picture a warehouse that only sees the shop's re-orders. The best-seller never runs out, so it's never re-ordered, so the warehouse declares it dead stock and recalls it from the shelf. In cache terms: the hottest line always hits in the L1, so to the L2's LRU it looks like a line nobody has wanted in a long time. The L2 evicts it, inclusion removes it from the L1, and the program misses on it at once.
 
 - `incl_victim` was written to show this: one counter used in every step. Inclusive, it takes **6.1 times** the cycles of the non-inclusive machine, and 1.58 times the cycles of having no L2 at all.
 - The effect was not anticipated beyond that kernel. In ordinary programs the line removed is often **the program's own code**: data streaming through the L2 pushes out the loop's lines, and inclusion removes them from the instruction cache *while they're being executed*. It appeared in four kernels written for other purposes.
 
-On 13 of the 21 kernels, inclusion costs nothing at all. Note also that the L2 was 8 KiB; this matters in Phase 10.
+On 13 of the 21 kernels, inclusion costs nothing at all. The real program that suffers most is `picojpeg`, a JPEG decoder, at 15%. Note also that the L2 was 8 KiB; this matters in Phase 10.
 
 <details markdown="1">
 <summary>Deep dive: how the L2 takes a line back</summary>
@@ -199,7 +209,7 @@ So every L2 eviction costs two extra cycles, and no data is lost: a dirty L1 cop
 
 </details>
 
-Two more results. The victim buffer removes LRU's worst case: in `ways_plus_one`, 4,000 of the 4,005 misses become one-cycle swaps, and the kernel needs 0.59 of the cycles. And a **prefetcher** (which predicts the next line and fetches it early) can hurt: on `lru_fifo` and `incl_victim`, where every line falls into one set, the stride prefetcher fetches *into that same overfull set*, evicting a line needed sooner. They take **4.4 and 6.6 times** the cycles.
+Two more results. The victim buffer removes LRU's worst case: in `ways_plus_one`, 4,000 of the 4,005 misses become one-cycle swaps, and the kernel needs 0.59 of the cycles. And a **prefetcher** (which predicts the next line and fetches it early) can hurt: on `lru_fifo` and `incl_victim`, where every line falls into one set, the stride prefetcher fetches *into that same overfull set*, evicting a line needed sooner. They take **4.4 and 6.6 times** the cycles. No real program loses that much. The worst, `nsichneu`, takes 16% longer, and on average the prefetchers above the L2 improve the 0.53 to 0.50.
 
 <details markdown="1">
 <summary>Deep dive: the victim buffer swap</summary>
@@ -242,12 +252,12 @@ Because capacity is measured with optimal replacement, everything LRU loses to t
 
 </details>
 
-![Data-cache miss rate against cache size for direct-mapped, 2-, 4- and 8-way and fully associative caches](img/sweep_size.svg)
-*Data-cache miss rate against cache size, from 256 bytes to 16 KiB, for direct-mapped, 2-, 4- and 8-way and fully associative caches, over all data accesses of the 15 sweep kernels together. LRU replacement, 32-byte lines; misses from the cache model.*
+![Mean data-cache miss rate against cache size for five associativities, on 49 SPEC CPU benchmarks and on 19 Embench programs](img/real_size.svg)
+*Mean data-cache miss rate against cache size on real programs, for direct-mapped (DM), 2-, 4- and 8-way and fully associative (FA) caches with LRU replacement and 32-byte lines: (a) 49 SPEC CPU benchmarks, the first 10 million instructions of each; (b) the 19 Embench programs. The vertical scales differ.*
 
-Over all 15 sweep kernels together, the miss rate falls from **50.9%** at 256 bytes to **9.7%** at 16 KiB, and for small caches a second way is worth more than doubling the size: 1 KiB in two ways misses 34.6%, 2 KiB direct-mapped 40.0%. (The sweeps use the 15 kernels with at least 1,000 data accesses, a *different* 15 from those behind the 11.8x, so the two averages should not be compared.)
+**On real programs, bigger caches and more ways both help.** Over the 49 SPEC benchmarks, a direct-mapped cache misses 26.2% of the time at 1 KiB and 7.6% at 64 KiB. At 1 KiB, a second way brings 26.2% down to 21.1%, four ways to 18.8% and eight to 17.9%. Most of what ways can give is there with two or four, and the gap narrows as the cache grows.
 
-Individual kernels, however, can behave quite differently from the average.
+Those are averages. Individual programs can behave quite differently, and the kernels show why.
 
 ## The catches that named the project
 
@@ -256,9 +266,11 @@ Individual kernels, however, can behave quite differently from the average.
 
 ### Catch #1: more ways, more misses
 
-**The general trend is the expected one.** Over all sweep kernels together, a 1 KiB cache misses 43.7% direct-mapped, 34.6% with two ways, 34.3% with four, 28.6% with eight and 28.3% fully associative. For a single program, though, the path down is not always smooth.
+**On average, more ways mean fewer misses**, as the miss-rate figure showed. For a single program, though, the path down is not always smooth.
 
-**Measured:** `ways_plus_one` in a 1 KiB cache misses **1,605** times direct-mapped, **2,405** with two ways, **4,005** with four, and then only **5** with eight ways or fully associative. **Nine of the fifteen** kernels have at least one step where adding ways adds misses. One of them, `incl_victim`, is large enough to show in the average: at 8 KiB, all kernels together miss more in four ways (17.2%) than direct-mapped (16.1%).
+**Measured:** `ways_plus_one` in a 1 KiB cache misses **1,605** times direct-mapped, **2,405** with two ways, **4,005** with four, and then only **5** with eight ways or fully associative. **Nine of the fifteen** kernels have at least one step where adding ways adds misses.
+
+**In real programs it is rarer and milder, but it is there.** Depending on the cache size, between two and five of the 49 SPEC benchmarks miss at least 1% more often with four ways than with two. `410.bwaves` (fluid dynamics) does so at every size from 2 to 32 KiB.
 
 **Why:** the cache size is fixed, so more ways means **fewer sets**, and lines that used to sit in different sets now share one. Picture a car park with 32 single bays, repainted as 8 rows of 4. Cars that each had a private bay now compete for one row, and if five cars keep arriving for a four-car row, one is always left without a space. Repaint it as 4 rows of 8, and all five fit. Extra ways alone never hurt: if the number of *sets* stays the same and ways are added, LRU can only miss the same number of times or fewer.
 
@@ -283,35 +295,31 @@ Each step up in ways merges more lines into one set. The set overflows until it 
 
 **Measured:** `stride_walk` touches 512 lines (16 KiB) over and over. In a 16 KiB cache it misses on **all 7,680 accesses**, with one, two, four or eight ways. **Fully associative** (one big set: any line can go anywhere), it misses 512 times, once per line.
 
-**Why:** it reads one value every 64 bytes, but lines are 32 bytes, so it only touches every *second* line, and every one of them lands in an even-numbered set. It's a hotel with a room for every guest, where the receptionist only hands out even-numbered rooms. Half the hotel sits empty while the guests keep evicting each other from the other half. That one kernel accounts for the whole gap between 9.7% and 2.9% at 16 KiB.
+**Why:** it reads one value every 64 bytes, but lines are 32 bytes, so it only touches every *second* line, and every one of them lands in an even-numbered set. It's a hotel with a room for every guest, where the receptionist only hands out even-numbered rooms. Half the hotel sits empty while the guests keep evicting each other from the other half.
 
-### Catch #3: random beats LRU, on these kernels
+### Catch #3: when random beats LRU
 
-**Measured:** over all 15 sweep kernels together, random replacement misses less often than LRU at **every size from 512 bytes to 8 KiB**. So does pseudo-LRU. FIFO misses the most.
+![Data-cache misses of pseudo-LRU, FIFO, random and optimal replacement relative to LRU, on 49 SPEC CPU benchmarks and on 19 Embench programs](img/real_repl.svg)
+*Data-cache misses relative to LRU (dashed line at 1.0) in 4-way caches, as the ratio of mean miss rates: (a) 49 SPEC CPU benchmarks; (b) the 19 Embench programs. PLRU: pseudo-LRU; OPT: the optimal policy, a lower bound for any policy. The vertical axis starts at 0.6.*
+
+**On real programs, LRU is the better policy.** At 1 KiB, random replacement misses 12% more than LRU on the SPEC benchmarks and FIFO 8% more, and LRU beats random on **48 of the 49**. Pseudo-LRU stays within about half a percent of LRU at every size, with 3 bits per set instead of a full ordering. The gaps close as the cache grows: at 64 KiB, random and FIFO are both 2% behind.
+
+**On the kernels, random wins.** Over the 15 kernels used for the sweeps, random misses less often than LRU at every size from 512 bytes to 8 KiB.
 
 ![Data-cache miss rate under five replacement policies on the eight sweep kernels where they differ most](img/sweep_repl.svg)
 *Data-cache miss rate under the optimal policy, LRU, FIFO, random and pseudo-LRU replacement, on the eight sweep kernels where the policies differ most. 1 KiB data cache of 8 sets × 4 ways; misses from the cache model. The optimal policy is a lower bound for every other policy.*
 
-**Why LRU loses here:** LRU assumes that the line used longest ago will be needed last. For a loop over **one line more than the set holds**, that assumption is *exactly* wrong: the line used longest ago is precisely the one the loop needs next. Implementing LRU completely only means making that wrong choice every time. Random cannot make it every time.
+**Why LRU loses there:** LRU assumes that the line used longest ago will be needed last. For a loop over **one line more than the set holds**, that assumption is *exactly* wrong: the line used longest ago is precisely the one the loop needs next. Implementing LRU completely only means making that wrong choice every time. Random cannot make it every time. Two of the kernels, `ways_plus_one` and `incl_victim`, are exactly such loops. On `ways_plus_one` alone, random saves 2,380 misses, more than its whole lead of 915 over all fifteen kernels at 1 KiB.
 
-**Why pseudo-LRU can beat full LRU:** pseudo-LRU only approximates the order of use, so its victim is sometimes not the oldest line. Usually that is a small loss. When the oldest line is the wrong one to evict, it is a gain: `incl_victim`, which also keeps five lines busy in one four-line set, misses 1,505 times under pseudo-LRU and 2,006 under LRU. It is not a better policy in general. On `ways_plus_one` it misses 4,004 times against LRU's 4,005.
+**Why pseudo-LRU can beat full LRU:** pseudo-LRU only approximates the order of use, so its victim is sometimes not the oldest line. Usually that is a small loss. When the oldest line is the wrong one to evict, it is a gain: `incl_victim` misses 1,505 times under pseudo-LRU and 2,006 under LRU.
 
-**Is it the workload?** Largely, yes. These kernels are short loops, each written to isolate one effect, and two of them (`ways_plus_one` and `incl_victim`) are LRU's worst case. On `ways_plus_one` alone, random saves 2,380 misses against LRU, more than its whole lead of 915 over all fifteen kernels at 1 KiB. On `lru_fifo`, where three lines are used constantly and the others rarely, the order reverses: LRU misses 1,958 times and random 4,419. The result therefore describes looping programs whose data slightly exceeds the cache. It does not show that random is the better policy for programs in general, which would need longer and more varied traces than these.
-
-<details markdown="1">
-<summary>Deep dive: the comparison without the two worst-case kernels</summary>
-
-Leaving out `ways_plus_one` and `incl_victim`, LRU leads at small sizes: its misses are 1.11 times those of the optimal policy at 1 KiB, against random's 1.19. At 4 and 8 KiB random still leads (1.24 against 1.32, and 1.25 against 1.36), because several of the remaining kernels sweep repeatedly over arrays slightly larger than the cache, which is the same trap on a bigger scale.
-
-With all fifteen kernels, in 8 sets × 4 ways, the four real policies miss **1.22 to 1.37 times** as often as the optimal one (LRU 1.25, FIFO 1.37, random 1.22, pseudo-LRU 1.23).
-
-</details>
+**The trap exists in real programs too.** In a 32 KiB, 8-way cache, a common size for a first-level cache, random misses at least 1% less often than LRU on three of the 49 benchmarks: `454.calculix`, `602.gcc_s` and `607.cactuBSSN_s`. LRU is the better choice in general, not in every case.
 
 ### Catch #4: inclusion's cost vanishes at 16 KiB
 
 The 15% from Phase 9 is not a constant. Over all 21 kernels, inclusion costs **12% to 15%** for L2 sizes up to 8 KiB, and then it disappears: **1.01 at 16 KiB**, 1.00 at 32 KiB. Lines taken back from the L1s fall from 845 at 8 KiB to 46 at 16 KiB.
 
-**Why:** inclusion only hurts when the L2 is small enough to evict lines the L1 is still using. A larger L2 rarely needs to. The 15% was a property of the 8 KiB chosen in Phase 9; without the sweep, it would have been reported as the general cost of inclusion.
+**Why:** inclusion only hurts when the L2 is small enough to evict lines the L1 is still using. A larger L2 rarely needs to. The 15% was a property of the 8 KiB chosen in Phase 9, and of the kernels: on the real programs, even the 8 KiB L2 loses only 2.5%.
 
 <details markdown="1">
 <summary>Deep dive: inclusion with a 1 KiB L2, and when an L2 pays at all</summary>
@@ -354,14 +362,15 @@ The best case is the L2 on `ws_walk` (3.75x), then a second cache way on `confli
 
 ## Future work
 
-- **Faster recovery from mispredictions:** redirect fetch when the branch executes rather than when it retires.
+- **Faster recovery from mispredictions:** redirect fetch when the branch executes rather than when it retires. This is what makes one-wide out-of-order execution lose to the pipeline on real programs.
+- **A return-address stack**, to predict returns from functions that are called from several places.
 - **Store-to-load forwarding:** hand a store's data straight to a later load that needs it.
 - **Several misses in flight at once**, so that the out-of-order core can overlap its waits for memory.
 - **A fetch queue**, so that instruction pairs can cross a cache line and dispatch is less tied to fetch.
 - **History-based branch prediction**, which can learn patterns such as an alternating branch.
 - **Several cores** sharing the inclusive L2, with an MSI protocol so that their private caches never disagree about a line.
 - **Atomic instructions and shared data**, with a golden model extended to programs whose cores communicate.
-- **Longer and more varied workloads**, to see how the cache results carry over from small kernels to realistic programs.
+- **Larger programs on the processor itself.** The SPEC traces give miss rates only; running programs of that kind for cycles needs far more than 64 KiB of memory.
 - **A more complete instruction set and system:** multiply and divide, interrupts and virtual memory.
 
 ## How this was built
@@ -375,15 +384,16 @@ Everything after the original course project was built with Claude Code as an AI
 | Instruction set | RV64I, with traps and the registers that record them |
 | Processors | A five-stage pipeline; an out-of-order core with a reorder buffer, one or two instructions wide |
 | Memory system | Instruction and data caches; four replacement policies; write-back or write-through, with or without allocation; write buffer; victim buffer; optional L2, inclusive or not; next-line and stride prefetchers |
-| Total gain | 11.8x over the same pipeline without caches (geometric mean of 15 kernels; 4.5x to 20.9x) |
+| Total gain | 10.2x over the same pipeline without caches on 19 real programs (4.2x to 18.0x), 11.8x on 15 kernels (geometric means) |
 | Checked on every run | Commit trace, final memory contents, cache model, invariants inside the design |
 | Tests | 14 directed programs, 21 kernels and 1,000 random programs, on 3 processors in 30 to 34 machine arrangements each |
 | Sweeps | 903 processor runs on 43 machines; the cache model reproduces the hardware's counts in every one |
+| Real programs | 19 Embench programs on 28 machines (532 runs), and 49 SPEC CPU traces through the cache model |
 | Planted bugs | 198 of 198 caught |
 
 ## Wrap-up
 
-Three parts and eleven phases took a course project's eight-instruction pipeline to a two-wide out-of-order RV64I core with two levels of cache. Along the way the obvious choice repeatedly turned out to be the wrong one for some program: more ways meant more misses, a cache as large as the data missed on every access, random replacement beat LRU, and an inclusive L2 evicted the line the program used most. Each of those was visible only because it was measured, and credible only because the checks themselves were tested.
+Three parts and eleven phases took a course project's eight-instruction pipeline to a two-wide out-of-order RV64I core with two levels of cache. Along the way the obvious choice repeatedly turned out to be the wrong one for some program: more ways meant more misses, a cache as large as the data missed on every access, random replacement beat LRU, out-of-order execution lost to a simple pipeline, and an inclusive L2 evicted the line the program used most. Each of those was visible only because it was measured, and credible only because the checks themselves were tested.
 
 **The main lesson:** every optimisation is a bet about the program, so it should be tested on the program that makes it lose.
 

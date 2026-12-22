@@ -429,14 +429,6 @@
   letter-spacing: -0.02em;
   line-height: 1.25;
 }
-.pub-authors {
-  font-size: var(--t-sm);
-  color: var(--muted);
-}
-.pub-authors strong {
-  color: var(--fg);
-  font-weight: 500;
-}
 .pub-summary {
   max-width: 66ch;
   color: var(--muted);
@@ -468,18 +460,6 @@
 }
 .pub-detail .label:not(:first-child) {
   margin-top: 8px;
-}
-.bibtex {
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--muted);
-  font-family: var(--font-mono);
-  font-size: var(--t-xs);
-  line-height: 1.65;
-  white-space: pre;
-  overflow-x: auto;
 }
 
 /* ============ projects ============ */
@@ -955,7 +935,7 @@
 }
 .course-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-block: 1px solid var(--line);
 }
 .course-group {

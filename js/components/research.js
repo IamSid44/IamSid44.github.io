@@ -1,20 +1,11 @@
-// Publications: each row shows venue, title, authors, summary and key numbers,
-// with an expandable abstract and a copyable BibTeX entry when the manifest has them.
+// Publications: each row shows venue, title and summary,
+// with an expandable abstract when the manifest has one.
 import { html, mount } from "../lib/dom.js";
 import { icons } from "../lib/icons.js";
 
-function authorLine(pub, selfName) {
-  if (!pub.authors?.length) return "";
-  return html`
-    <p class="pub-authors">
-      ${pub.authors.map((name, i) => html`${i ? ", " : ""}${name === selfName ? html`<strong>${name}</strong>` : name}`)}
-    </p>
-  `;
-}
-
-function publication(pub, selfName) {
+function publication(pub) {
   const id = `pub-${pub.id}`;
-  const hasDetail = Boolean(pub.abstract || pub.bibtex);
+  const hasDetail = Boolean(pub.abstract);
   return html`
     <li class="pub" id="${id}" data-reveal>
       <p class="pub-meta">
@@ -22,17 +13,8 @@ function publication(pub, selfName) {
         <span class="label">${pub.type}</span>
       </p>
       <h3 class="pub-title">${pub.title}</h3>
-      ${authorLine(pub, selfName)}
       ${pub.summary ? html`<p class="pub-summary">${pub.summary}</p>` : ""}
       ${pub.award ? html`<p class="pub-award"><span class="chip chip-accent">Award</span> ${pub.award}</p>` : ""}
-
-      ${pub.key_numbers?.length
-        ? html`
-            <dl class="keynums">
-              ${pub.key_numbers.map((k) => html`<div><dt>${k.label}</dt><dd class="mono">${k.value}</dd></div>`)}
-            </dl>
-          `
-        : ""}
 
       <div class="pub-actions">
         <a class="btn btn-sm btn-primary" href="${pub.links.paper}" target="_blank" rel="noopener">Paper ${icons.external}</a>
@@ -40,13 +22,6 @@ function publication(pub, selfName) {
           ? html`
               <button class="btn btn-sm" type="button" data-toggle aria-expanded="false" aria-controls="${id}-detail">
                 Abstract <span class="chev">${icons.chevron}</span>
-              </button>
-            `
-          : ""}
-        ${pub.bibtex
-          ? html`
-              <button class="btn btn-sm" type="button" data-copy="#${id}-bibtex">
-                ${icons.copy} <span data-copy-label>Copy BibTeX</span>
               </button>
             `
           : ""}
@@ -61,7 +36,6 @@ function publication(pub, selfName) {
                   ${pub.keywords?.length
                     ? html`<div class="chip-row">${pub.keywords.map((k) => html`<span class="chip">${k}</span>`)}</div>`
                     : ""}
-                  ${pub.bibtex ? html`<p class="label">BibTeX</p><pre class="bibtex" id="${id}-bibtex" tabindex="0">${pub.bibtex}</pre>` : ""}
                 </div>
               </div>
             </div>
@@ -72,6 +46,6 @@ function publication(pub, selfName) {
 }
 
 export function renderResearch(el, data) {
-  const { publications, person } = data;
-  mount(el, html`<ol class="pub-list">${publications.map((pub) => publication(pub, person.name))}</ol>`);
+  const { publications } = data;
+  mount(el, html`<ol class="pub-list">${publications.map((pub) => publication(pub))}</ol>`);
 }

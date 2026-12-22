@@ -2,7 +2,7 @@
 import { html, mount } from "../lib/dom.js";
 import { icons } from "../lib/icons.js";
 
-const KIND_LABELS = { research: "Research", industry: "Industry" };
+const KIND_LABELS = { research: "Research", industry: "Industry", teaching: "Teaching" };
 
 function role(item) {
   const id = `exp-${item.id}`;
@@ -25,7 +25,7 @@ function role(item) {
             <div class="tl-panel">
               ${item.detail ? html`<p class="tl-advisor">${item.detail}</p>` : ""}
               <ul class="bullets">${item.bullets.map((b) => html`<li>${b}</li>`)}</ul>
-              <div class="chip-row">${item.tags.map((t) => html`<span class="chip">${t}</span>`)}</div>
+              ${item.tags.length ? html`<div class="chip-row">${item.tags.map((t) => html`<span class="chip">${t}</span>`)}</div>` : ""}
             </div>
           </div>
         </div>

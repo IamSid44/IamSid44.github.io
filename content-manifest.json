@@ -1,6 +1,6 @@
 {
   "meta": {
-    "generated": "2026-12-04",
+    "generated": "2026-12-22",
     "note": "Single content source for the site. Edit here; the page renders from this file."
   },
   "person": {
@@ -30,12 +30,13 @@
     "summary": "That curiosity has taken me through every layer of the stack, from attention mechanisms and LLM serving down to memory systems, processors and accelerator design.",
     "about": [
       "I work on AI systems and hardware architectures because the best ideas tend to show up where the two meet, and because I enjoy what Fred Brooks called “the sheer joy of making things.”",
-      "My main interests today are hardware accelerators and computer architecture. I am currently exploring datacenter-scale computing at CVEST, IIIT Hyderabad. My earlier research there was in probabilistic computing, on compute-in-memory circuits, and led to two IEEE papers.",
+      "My main interests today are hardware accelerators and computer architecture. I am currently exploring energy-efficient inference frameworks in a distributed setting at CVEST, IIIT Hyderabad. My earlier research there was in probabilistic computing, on compute-in-memory circuits, and led to two IEEE papers.",
       "When I am not building, I am watching Formula 1 or keeping up with tech and current affairs."
     ],
     "research_interests": [
       "Hardware Accelerators",
       "Computer Architecture",
+      "Energy-Efficient AI Inference",
       "Hardware/Software Co-design",
       "Systems for AI",
       "Datacenter-Scale Computing",
@@ -69,7 +70,8 @@
       "end": null,
       "date_label": "Apr 2025 – Present",
       "bullets": [
-        "Explored ternary-weight (BitNet) LLM inference toward a multiplication-free accelerator; now exploring hardware architectures for datacenter-scale computing.",
+        "Currently exploring energy-efficient inference frameworks in a distributed setting.",
+        "Explored ternary-weight (BitNet) LLM inference toward a multiplication-free accelerator.",
         "Co-designed ProbSplat, a 6T floating-gate inverter-array compute-in-memory macro that evaluates 3-D Gaussian-mixture log-likelihoods as column current, with threshold-voltage programming that sets each Gaussian's mean and variance almost independently.",
         "Mapped trained Gaussian-splatting scenes onto int8 precision with opacity pruning, and projected about 18 pJ per 4-bit inference from an ADC, DAC and array breakdown."
       ],
@@ -98,20 +100,26 @@
         "Python",
         "Test Engineering"
       ]
+    },
+    {
+      "id": "ta",
+      "kind": "teaching",
+      "role": "Teaching Assistant",
+      "org": "IIIT Hyderabad",
+      "location": "Hyderabad, India",
+      "start": "2025-08",
+      "end": null,
+      "date_label": "Aug 2025 – Present",
+      "bullets": [
+        "Probability & Random Processes, Processor Architecture, Coding Theory, Hardware for AI (NPTEL)."
+      ],
+      "tags": []
     }
   ],
   "publications": [
     {
       "id": "probsplat",
       "title": "ProbSplat: Efficient Probabilistic Hardware for Gaussian Splatting in 3D Scene Reconstruction",
-      "authors": [
-        "Siddarth Gottumukkula",
-        "M P Samartha",
-        "Vedant Pahariya",
-        "Priyanshi Jain",
-        "Amit Ranjan Trivedi",
-        "Priyesh Shukla"
-      ],
       "venue": "IEEE Computer Society Annual Symposium on VLSI (ISVLSI)",
       "venue_short": "IEEE ISVLSI 2026",
       "year": 2026,
@@ -130,29 +138,10 @@
       ],
       "summary": "A floating-gate inverter-array compute-in-memory macro that evaluates 3-D Gaussian-mixture log-likelihoods with programmable mean and variance, as a low-energy backend for Gaussian-splatting scene reconstruction.",
       "abstract": "This paper presents ProbSplat, a Compute-in-Memory (CIM)-inspired architecture based on programmable and energy efficient floating-gate inverter columns for probabilistic computing. Improving upon our prior work, ProbSplat programs and stores both means and variances of Gaussian mixture components, and evaluates log-likelihood for gaussian splatting during scene reconstruction with high energy efficiency, suitable for robotics and augmented/virtual reality (AR/VR) at the edge. Our proposed scheme enables independent control of both mean and variance via deterministic adjustment of floating-gate MOSFET threshold voltages, increasing the fidelity of hardware to program probability distributions. The design is simulated in 180nm CMOS on 1.8 V at 50 MHz and achieves mean–variance independence with < 2.4% deviation during 3-D Gaussian mixture modeling. Compared to conventional digital implementations, ProbSplat significantly reduces compute complexity, memory footprint, and power consumption. The scalable framework consumes 18pJ energy per log-likelihood inference with 4-bit precision while operating for 500 mixture functions in a 3-D GMM. Scene reconstruction with ProbSplat's characteristics gave satisfactory fidelity of 21.99 PSNR (dB) at 8-bit precision.",
-      "key_numbers": [
-        {
-          "value": "18 pJ",
-          "label": "per log-likelihood inference at 4-bit precision, 500 mixture functions"
-        },
-        {
-          "value": "< 2.4%",
-          "label": "mean–variance deviation in 3-D Gaussian mixture modeling"
-        },
-        {
-          "value": "21.99 dB",
-          "label": "PSNR for scene reconstruction at 8-bit precision"
-        },
-        {
-          "value": "180 nm",
-          "label": "CMOS, 1.8 V, 50 MHz (simulated)"
-        }
-      ],
       "links": {
         "paper": "https://arxiv.org/pdf/2608.13143",
         "arxiv_id": "2608.13143"
-      },
-      "bibtex": "@inproceedings{gottumukkula2026probsplat,\n  title     = {ProbSplat: Efficient Probabilistic Hardware for Gaussian Splatting in 3D Scene Reconstruction},\n  author    = {Gottumukkula, Siddarth and Samartha, M P and Pahariya, Vedant and Jain, Priyanshi and Trivedi, Amit Ranjan and Shukla, Priyesh},\n  booktitle = {2026 IEEE Computer Society Annual Symposium on VLSI (ISVLSI)},\n  year      = {2026},\n  eprint    = {2608.13143},\n  archivePrefix = {arXiv}\n}"
+      }
     },
     {
       "id": "probcims",
@@ -170,8 +159,7 @@
       "abstract": null,
       "links": {
         "paper": "https://ieeexplore.ieee.org/abstract/document/11412531/"
-      },
-      "bibtex": null
+      }
     }
   ],
   "projects": [
@@ -575,11 +563,6 @@
       "label": "JEE Advanced & JEE Mains",
       "text": "All India Rank 2703 (Advanced) and 2567 (Mains).",
       "group": "award"
-    },
-    {
-      "label": "Teaching Assistant, IIIT-H",
-      "text": "Probability & Random Processes, Processor Architecture, Coding Theory.",
-      "group": "position"
     }
   ],
   "coursework": {
@@ -589,11 +572,14 @@
       "Digital Systems & Microcontrollers",
       "VLSI Design"
     ],
-    "software_ml": [
+    "ai": [
       "Advanced NLP",
       "Statistical Methods in AI",
-      "Distributed Systems",
+      "Compilers for ML"
+    ],
+    "software": [
       "Compilers",
+      "Distributed Systems",
       "Data Structures & Algorithms"
     ],
     "math_signals": [
@@ -601,8 +587,7 @@
       "Probability & Random Processes",
       "Signal Processing",
       "Signal Detection & Estimation Theory",
-      "Real Analysis",
-      "Functional Analysis"
+      "Real Analysis"
     ]
   }
 }

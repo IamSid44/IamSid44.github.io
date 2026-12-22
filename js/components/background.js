@@ -1,10 +1,11 @@
-// Background: the degree, coursework in three columns, then recognition and teaching as label/value rows.
+// Background: the degree, coursework in four columns, then recognition as label/value rows.
 import { html, mount } from "../lib/dom.js";
 import { icons } from "../lib/icons.js";
 
 const COURSE_GROUPS = {
   hardware: "Hardware",
-  software_ml: "Software and ML",
+  ai: "AI",
+  software: "Software",
   math_signals: "Mathematics and signals",
 };
 
@@ -45,7 +46,7 @@ export function renderBackground(el, data) {
         ${coursework.note ? html`<p class="bg-note">${coursework.note}</p>` : ""}
       </div>
       <div class="bg-block" data-reveal>
-        <h3 class="label">Recognition and teaching</h3>
+        <h3 class="label">Recognition</h3>
         <ul class="kv-list">
           ${achievements.map(
             (item) => html`
